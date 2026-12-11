@@ -47,6 +47,15 @@ check("offline not-found roast", "not found" in r2.lower() or "exist" in r2.lowe
 r3, model3 = ohmytux.roast("git sttus\n", offline=True)
 check("offline roast has no model", model3 is None and bool(r3.strip()))
 
+# --- broadened: any piped input gets roasted, not just typos ---
+r4 = ohmytux.offline_roast("[bat error]: 'dwfjsfjrehrf.sh': No such file or directory (os error 2)\n")
+check("offline missing-file roast", bool(r4.strip()) and ("file" in r4.lower() or "luck" in r4.lower() or "dreams" in r4.lower()))
+r5 = ohmytux.offline_roast("README.md\nohmytux.py\ntests/\n")
+check("offline valid-output roast", bool(r5.strip()))
+check("offline valid-output is ANY line", any(x in r5 for x in ("tears", "penguin", "standards", "/dev/null")))
+r6 = ohmytux.offline_roast("hello world this is fine prose\nsecond line here\n")
+check("offline prose roast non-empty", bool(r6.strip()))
+
 # --- CLI behavior via stdin pipe ---
 def run(args, inp):
     env = dict(os.environ)
@@ -60,6 +69,12 @@ r = run(["--offline"], "git sttus\n")
 check("pipe offline exit 0", r.returncode == 0)
 check("pipe offline shows Tux", "o_o" in r.stdout and "Tux:" in r.stdout)
 check("pipe offline labels offline", "offline roast" in r.stdout)
+
+r = run(["--offline"], "[bat error]: 'dwfjsfjrehrf.sh': No such file or directory (os error 2)\n")
+check("pipe missing-file roasts (not help)", r.returncode == 0 and "Tux:" in r.stdout and "OhMyTux — pipe" not in r.stdout)
+
+r = run(["--offline"], "README.md\nohmytux.py\n")
+check("pipe valid output roasts (not help)", r.returncode == 0 and "Tux:" in r.stdout)
 
 r = run(["--offline"], "")
 check("empty pipe shows help exit 0", r.returncode == 0 and "OhMyTux" in r.stdout)

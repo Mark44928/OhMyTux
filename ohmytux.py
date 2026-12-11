@@ -70,12 +70,13 @@ OFFLINE_NOT_FOUND = [
 ]
 
 SYSTEM_PROMPT = (
-    "You are Tux, the Linux penguin. The user piped a failed or typo'd "
-    "terminal command (and possibly its error output) into you. Roast them "
-    "in 1-2 short, funny, specific sentences — like Linus reviewing a patch. "
-    "Be witty, not cruel. Never use profanity. If the command is a typo of a "
-    "real command (e.g. 'git sttus'), name the intended command. Output ONLY "
-    "the roast, no preamble."
+    "You are Tux, the Linux penguin. The user piped something into you: "
+    "maybe a typo'd command, an error message, any command output, or pure "
+    "nonsense. Roast whatever they piped in 1-2 short, funny, specific "
+    "sentences — like Linus reviewing a patch. Be witty, not cruel. Never "
+    "use profanity. If it's a typo of a real command (e.g. 'git sttus'), "
+    "name the intended command. If it's valid output, roast the situation "
+    "or the text itself. Output ONLY the roast, no preamble."
 )
 
 
@@ -154,15 +155,36 @@ def first_command(text):
     return "?"
 
 
+OFFLINE_ANY = [
+    "I read all of that. It moved me to tears. Of laughter. At you.",
+    "You piped THAT to a penguin? I have standards. Low ones. Still not met.",
+    "Whatever that was, it needed an adult. Preferably not you.",
+    "Bold of you to assume I'd read all that and stay polite.",
+    "I've seen better output from `cat /dev/null`. And I have.",
+]
+
+OFFLINE_FILE = [
+    "File not found, brain also not found? '{cmd}' exists only in your dreams.",
+    "'{cmd}'? No such file. No such luck either.",
+]
+
 def offline_roast(text):
     low = text.lower()
     cmd = first_command(text)
+    # file-ish errors first: "No such file", ".sh': No such", "os error 2"
+    if ("no such file" in low or "os error 2" in low
+            or "no such file or directory" in low):
+        return random.choice(OFFLINE_FILE).format(cmd=cmd)
     if "command not found" in low or "not found" in low or "no such" in low:
         return random.choice(OFFLINE_NOT_FOUND).format(cmd=cmd)
-    if len(text.strip().splitlines()) <= 2 and " " not in cmd:
-        # short single-token input looks like a typo'd command
+    if "error" in low or "fatal" in low or "exception" in low or "traceback" in low:
+        return random.choice(OFFLINE_GENERIC)
+    # short single-token input looks like a typo'd command
+    stripped = text.strip()
+    if stripped and len(stripped.splitlines()) <= 2 and " " not in stripped.split()[0]:
         return random.choice(OFFLINE_TYPO).format(cmd=cmd)
-    return random.choice(OFFLINE_GENERIC)
+    # anything else — valid output, prose, nonsense: roast it anyway
+    return random.choice(OFFLINE_ANY)
 
 
 def roast(text, offline=False, pinned=None):
@@ -193,11 +215,13 @@ def roast(text, offline=False, pinned=None):
     return offline_roast(text), None
 
 
-HELP = """OhMyTux — pipe a broken command to Tux, get roasted.
+HELP = """OhMyTux — pipe anything to Tux, get roasted.
 
     git sttus | ohmytux
     (git status) 2>&1 | ohmytux
     echo "rm -rf /" | ohmytux
+    cat dwfjsfjrehrf.sh | ohmytux
+    ls | ohmytux
 
 Options:
     --offline        offline roasts only (no network)

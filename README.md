@@ -2,22 +2,23 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**Pipe a command gone wrong to Tux and get roasted.**
+**Pipe anything to Tux and get roasted.**
 
 ```bash
 git sttus | ohmytux
-# (in real life: pipe the error)
 (git status) 2>&1 | ohmytux
 echo "rm -rf / --no-preserv-root" | ohmytux
+cat dwfjsfjrehrf.sh | ohmytux
+ls | ohmytux
 ```
 
-Tux reads your piped input (a typo, an error, a dubious command), then roasts you in one or two Linus-grade sentences. When the command is a typo — `git sttus` — Tux even names what you meant.
+Tux reads whatever you piped in — a typo, an error, valid output, prose, nonsense — then roasts it in one or two Linus-grade sentences. When the command is a typo — `git sttus` — Tux even names what you meant.
 
 No API key. No `pip install`. Python standard library only. Works on Termux and Linux.
 
 ## How it works
 
-1. You pipe something broken in: `somecommand | ohmytux` (stdin must be a pipe; a bare `ohmytux` on a terminal just shows help).
+1. You pipe *anything* in: `something | ohmytux` (stdin must be a pipe; a bare `ohmytux` on a terminal just shows help).
 2. OhMyTux asks the [Kilo AI Gateway](https://kilo.ai/docs/gateway) for its free models (`GET /api/v1/models`, no auth) and auto-picks one — models tagged `:free` (anonymous access, 200 req/hour/IP). A preferred model wins; otherwise the first free one. Failures fall through to the next free model.
 3. It sends your input to that model's chat completion with a “you are Tux, roast them” prompt.
 4. **Offline fallback:** if the gateway is unreachable, rate-limited, or you pass `--offline`, Tux roasts from built-in lines instead. Tux never leaves you hanging.

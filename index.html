@@ -54,16 +54,16 @@ th{color:var(--fg);font-weight:600}
 /'\_   _/`\
 \___)=(___/</pre>
 
-<p>Pipe anything to Tux and get roasted. <code>tuxrun</code> and <code>ohmytux --capture</code> run your command, show its output, then hand Tux <strong>both</strong> the command and everything it printed — so Tux roasts the whole situation, not just the text. Typos, errors, valid output, prose, even an empty pipe. Zero dependencies, Python standard library only, keyless Kilo free gateway with offline fallback. Works on Termux and Linux.</p>
+<p>Pipe anything to Tux and get roasted. <code>ohmytux &lt;command&gt;</code> runs your command, show its output, then hand Tux <strong>both</strong> the command and everything it printed — so Tux roasts the whole situation, not just the text. Typos, errors, valid output, prose, even an empty pipe. Zero dependencies, Python standard library only, keyless Kilo free gateway with offline fallback. Works on Termux and Linux.</p>
 
 <p><a href="https://github.com/Mark44928/OhMyTux">Source</a> · <a href="https://github.com/Mark44928/OhMyTux/blob/main/README.md">README</a></p>
 
 <hr>
 
 <h2>Quick start</h2>
-<pre>tuxrun git sttus                # run + roast command and output
-ohmytux --capture git sttus     # same, built into ohmytux
-tuxrun ls -la
+<pre>ohmytux git sttus               # run + roast command and output
+ohmytux ls -la
+ohmytux --capture git sttus     # same thing, spelled out
 git sttus 2>&1 | ohmytux        # or pipe it yourself (stdout only)
 echo "git sttus" | ohmytux --offline
 ohmytux --list-models           # today's free models (keyless)</pre>
@@ -90,7 +90,7 @@ you commit any code.</pre>
 <h2>How it works</h2>
 <table>
   <tr><th>Step</th><th>What happens</th></tr>
-  <tr><td><code>tuxrun &lt;cmd&gt;</code> / <code>ohmytux --capture &lt;cmd&gt;</code></td><td>Runs your command via the shell, prints combined stdout+stderr, exits with your command's code; Tux sees "$ cmd" + output.</td></tr>
+  <tr><td><code>ohmytux &lt;cmd&gt;</code> (or <code>tuxrun</code> / <code>--capture</code>)</td><td>Runs your command via the shell, prints combined stdout+stderr, exits with your command's code; Tux sees "$ cmd" + output.</td></tr>
   <tr><td>Auto-pick</td><td>Fetches the Kilo gateway catalog (<code>/models</code>, no auth) and picks a free model — <code>:free</code> or <code>isFree</code>. Failures fall through to the next free model.</td></tr>
   <tr><td>Roast</td><td><code>POST /chat/completions</code>, <code>max_tokens: 1000</code>, “You are Tux” prompt. Keyless; optional <code>KILO_API_KEY</code> env.</td></tr>
   <tr><td>Offline</td><td>Gateway down, rate-limited (200/h/IP anonymous), or <code>--offline</code>: built-in roast lines. Tux never leaves you hanging.</td></tr>

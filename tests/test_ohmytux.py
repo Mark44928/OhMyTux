@@ -131,5 +131,21 @@ _rc2 = subprocess.run(
 )
 check("capture exit is command's", _rc2.returncode == 1)
 
+# --- bare CMD: plain ohmytux runs it (no --capture / tuxrun needed) ---
+_br = subprocess.run(
+    [sys.executable, os.path.join(ROOT, "ohmytux.py"), "--offline", "echo", "hi-bare"],
+    capture_output=True, text=True, timeout=30,
+    env={**os.environ, "TMPDIR": "/data/data/com.termux/files/usr/tmp"},
+)
+check("bare cmd shows output before roast", "hi-bare" in _br.stdout and "Tux:" in _br.stdout and _br.stdout.index("hi-bare") < _br.stdout.index("Tux:"))
+check("bare cmd exit ok", _br.returncode == 0)
+
+_br2 = subprocess.run(
+    [sys.executable, os.path.join(ROOT, "ohmytux.py"), "--offline", "false"],
+    capture_output=True, text=True, timeout=30,
+    env={**os.environ, "TMPDIR": "/data/data/com.termux/files/usr/tmp"},
+)
+check("bare cmd exit is command's", _br2.returncode == 1)
+
 print(f"\n{passed} passed, {failed} failed")
 raise SystemExit(1 if failed else 0)

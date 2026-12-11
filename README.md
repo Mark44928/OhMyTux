@@ -5,13 +5,12 @@
 **Run a command, get roasted for the command *and* its output.** · [**Live page**](https://mark44928.github.io/OhMyTux/)
 
 ```bash
-tuxrun git sttus
-ohmytux --capture git sttus
-tuxrun git status
-tuxrun ls -la
+ohmytux git sttus
+ohmytux git status
+ohmytux ls -la
 ```
 
-Both ways do the same thing: run your command exactly as typed, show you its output, then hand Tux **both** `$ git sttus` and everything it printed — so Tux roasts the whole situation, not just the text. Exit code stays your command's.
+Just `ohmytux <command>` — it runs your command exactly as typed, shows you its output, then hands Tux **both** `$ git sttus` and everything it printed, so Tux roasts the whole situation, not just the text. Exit code stays your command's. (`--capture` is the same thing spelled out; `tuxrun` is the wrapper binary.)
 
 Prefer piping yourself? That still works — Tux roasts whatever text/output you pipe in (typo, error, valid output, prose):
 
@@ -21,13 +20,13 @@ echo "rm -rf / --no-preserv-root" | ohmytux
 ls | ohmytux
 ```
 
-> **Pipes carry stdout only.** `cat missing.sh | ohmytux` gives Tux nothing (cat’s error went to stderr) — Tux roasts the empty pipe and tells you why. To roast the error itself, merge stderr: `cat missing.sh 2>&1 | ohmytux` — or just use `tuxrun cat missing.sh`, which captures both for you.
+> **Pipes carry stdout only.** `cat missing.sh | ohmytux` gives Tux nothing (cat’s error went to stderr) — Tux roasts the empty pipe and tells you why. To roast the error itself, merge stderr: `cat missing.sh 2>&1 | ohmytux` — or just use `ohmytux cat missing.sh`, which captures both for you.
 
 No API key. No `pip install`. Python standard library only. Works on Termux and Linux.
 
 ## How it works
 
-1. Easiest: `tuxrun <your command>` or `ohmytux --capture <your command>` — runs it, shows the output, then roasts command+output together. Or pipe *anything* in yourself: `something | ohmytux` (stdin must be a pipe; a bare `ohmytux` on a terminal just shows help).
+1. Easiest: `ohmytux <your command>` — runs it, shows the output, then roasts command+output together. Or pipe *anything* in yourself: `something | ohmytux` (stdin must be a pipe; a bare `ohmytux` on a terminal just shows help).
 2. OhMyTux asks the [Kilo AI Gateway](https://kilo.ai/docs/gateway) for its free models (`GET /api/v1/models`, no auth) and auto-picks one — models tagged `:free` (anonymous access, 200 req/hour/IP). A preferred model wins; otherwise the first free one. Failures fall through to the next free model.
 3. It sends your input to that model's chat completion with a “you are Tux, roast them” prompt.
 4. **Offline fallback:** if the gateway is unreachable, rate-limited, or you pass `--offline`, Tux roasts from built-in lines instead. Tux never leaves you hanging.
@@ -35,8 +34,7 @@ No API key. No `pip install`. Python standard library only. Works on Termux and 
 ## Quick start
 
 ```bash
-python3 tuxrun.py git sttus        # run + roast command and output
-python3 ohmytux.py --capture git sttus
+python3 ohmytux.py git sttus       # run + roast command and output
 python3 ohmytux.py --help          # (or run it bare on a terminal)
 echo "git sttus" | python3 ohmytux.py
 echo "git sttus" | python3 ohmytux.py --offline

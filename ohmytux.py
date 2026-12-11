@@ -12,11 +12,13 @@
 
  With --capture, ohmytux runs a command itself and roasts "$ cmd" +
  output together — same payload as tuxrun, no second binary needed:
-    ohmytux --capture git sttus
+    ohmytux git sttus                 # run + roast command and output
+    ohmytux --capture git sttus       # same thing
 
  Usage:
+    ohmytux CMD...          run CMD, show output, roast command + output
     ohmytux                 man page / help (when stdin is a terminal)
-    ohmytux --capture CMD   run CMD, roast command + output together
+    ohmytux --capture CMD   same as bare CMD
     ohmytux --offline       force offline roasts (no network)
     ohmytux --model ID      use this free model id instead of auto-pick
     ohmytux --list-models   list free models the gateway offers
@@ -230,9 +232,10 @@ def roast(text, offline=False, pinned=None):
 
 HELP = """OhMyTux — pipe anything to Tux, get roasted.
 
-Roast command + output together (both ways):
-    tuxrun git sttus                  # wrapper binary
-    ohmytux --capture git sttus       # same, built into ohmytux
+Run a command and roast command+output together:
+    ohmytux git sttus                 # just ohmytux, runs it for you
+    ohmytux --capture git sttus       # same thing
+    tuxrun git sttus                  # wrapper binary, also works
 
 Or pipe text/output yourself (stdout only; errors need 2>&1):
     git sttus 2>&1 | ohmytux
@@ -258,9 +261,15 @@ def main(argv=None):
     ap.add_argument("--model", default=None, help="pin a free model id")
     ap.add_argument("--list-models", action="store_true", help="list free gateway models")
     ap.add_argument("--capture", nargs=argparse.REMAINDER,
-                    help="run CMD, show output, roast command + output together")
+                    help="run CMD, show output, roast command + output together (same as bare CMD)")
+    ap.add_argument("command", nargs="*", help="command to run and roast (command + output)")
     ap.add_argument("--no-color", action="store_true", help="plain output")
-    args = ap.parse_args(argv)
+    args, _unknown = ap.parse_known_args(argv)
+    # Unknowns (e.g. flags belonging to the wrapped command) go to the command.
+    if _unknown:
+        args.command = list(args.command or []) + list(_unknown)
+    if args.capture:
+        args.command = [c for c in args.capture if c != "--"]
 
     color = not args.no_color and not os.environ.get("NO_COLOR") and sys.stdout.isatty()
     reset = "\033[0m" if color else ""
@@ -277,11 +286,11 @@ def main(argv=None):
             print(m["id"])
         return 0
 
-    cmd = [c for c in (args.capture or []) if c != "--"]
+    cmd = list(args.command or [])
     capture_rc = 0
     if cmd:
-        # --capture: run it ourselves so Tux sees "$ cmd" + output, just
-        # like tuxrun — plain pipes can never carry the command itself.
+        # Bare CMD / --capture: run it ourselves so Tux sees "$ cmd" + output.
+        # Plain pipes can never carry the command itself.
         cmd_str = " ".join(shlex.quote(c) for c in cmd)
         proc = subprocess.run(
             cmd_str, shell=True, stdout=subprocess.PIPE,

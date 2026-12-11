@@ -121,7 +121,7 @@ def ai_roast(text, model_id, timeout=ROAST_TIMEOUT):
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": text[:MAX_INPUT_CHARS]},
         ],
-        "max_tokens": 120,
+        "max_tokens": 300,
         "temperature": 0.9,
     }
     headers = {
@@ -170,6 +170,9 @@ OFFLINE_FILE = [
 
 def offline_roast(text):
     low = text.lower()
+    if "empty pipe" in low:
+        return ("Empty pipe. Bold move, piping literally nothing to a penguin. "
+                "(Hint: errors go to stderr — use 2>&1 to actually pipe them.)")
     cmd = first_command(text)
     # file-ish errors first: "No such file", ".sh': No such", "os error 2"
     if ("no such file" in low or "os error 2" in low
@@ -263,7 +266,18 @@ def main(argv=None):
 
     text = sys.stdin.read()
     if not text.strip():
-        print(HELP)
+        # Piped but empty: e.g. `cat missing.sh | ohmytux` — cat's error
+        # went to stderr, stdout (our stdin) got nothing. Roast the empty
+        # pipe itself; only a bare terminal run shows help.
+        empty = "(empty pipe — the command before | ohmytux printed nothing to stdout; its errors went to stderr, which pipes don't carry. Try: cat missing.sh 2>&1 | ohmytux)"
+        pinned = args.model or os.environ.get("OHMYTUX_MODEL") or None
+        line, model_id = roast(empty, offline=args.offline, pinned=pinned)
+        print(TUX.rstrip())
+        print(f"{bold}Tux:{reset} {line}")
+        if model_id:
+            print(f"{dim}(roasted by {model_id} via Kilo free gateway){reset}")
+        else:
+            print(f"{dim}(offline roast — gateway unreachable or --offline){reset}")
         return 0
 
     pinned = args.model or os.environ.get("OHMYTUX_MODEL") or None

@@ -14,6 +14,8 @@ ls | ohmytux
 
 Tux reads whatever you piped in — a typo, an error, valid output, prose, nonsense — then roasts it in one or two Linus-grade sentences. When the command is a typo — `git sttus` — Tux even names what you meant.
 
+> **Pipes carry stdout only.** `cat missing.sh | ohmytux` gives Tux nothing (cat’s error went to stderr) — Tux roasts the empty pipe and tells you why. To roast the error itself, merge stderr: `cat missing.sh 2>&1 | ohmytux`.
+
 No API key. No `pip install`. Python standard library only. Works on Termux and Linux.
 
 ## How it works

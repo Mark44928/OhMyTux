@@ -14,10 +14,10 @@ Thanks for wanting to improve OhMyTux! A few ground rules before you code.
    narrow this back to "broken commands only".
 4. **Roasts stay kind.** Witty, Linus-review energy, never profane, never
    cruel. The offline fallback lines set the tone.
-5. **Match the existing layout**: `ohmytux.py` (roaster + gateway),
-   `tuxrun.py` (run command, show output, roast command+output),
-   `tests/test_ohmytux.py`. Pure helpers (`is_free_model`,
-   `pick_free_model`, `offline_roast`) stay pure and testable headlessly.
+5. **Match the existing layout**: `ohmytux.py` (roaster + gateway, incl.
+   `--capture` run-and-roast mode), `tuxrun.py` (run command, show output,
+   roast command+output — same payload as `--capture`), `tests/test_ohmytux.py`.
+   Pure helpers (`is_free_model`, `pick_free_model`, `offline_roast`) stay pure and testable headlessly.
 
 ## Getting started
 

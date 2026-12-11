@@ -2,7 +2,7 @@
 
 ## Project
 
-Tiny Python CLI (stdlib only, no deps, no build): pipe anything into `ohmytux` and Tux roasts it via a keyless Kilo gateway free model; `tuxrun <cmd>` runs a command, shows its output, then roasts command+output together. Termux + Linux. Two files ship: `ohmytux.py` (roaster) and `tuxrun.py` (runner wrapper). Tests in `tests/test_ohmytux.py` (pure helpers + pipe behavior + live-gateway smoke that skips when offline).
+Tiny Python CLI (stdlib only, no deps, no build): pipe anything into `ohmytux` and Tux roasts it via a keyless Kilo gateway free model; `tuxrun <cmd>` and `ohmytux --capture <cmd>` run a command, show its output, then roast command+output together. Termux + Linux. Two files ship: `ohmytux.py` (roaster, incl. `--capture`) and `tuxrun.py` (runner wrapper). Tests in `tests/test_ohmytux.py` (pure helpers + pipe behavior + live-gateway smoke that skips when offline).
 
 ## Termux Notes
 
@@ -17,7 +17,7 @@ Tiny Python CLI (stdlib only, no deps, no build): pipe anything into `ohmytux` a
 - **Keyless by default.** Anonymous gateway access works only for free models (`:free` suffix or `isFree: true`). Zero pricing alone is NOT enough (some paid ids price prompt at 0 but still 401 keyless). `KILO_API_KEY` is optional opt-in.
 - **Never hardcode a free model.** Free availability churns (`meta/muse-ember-1.1:free` may stop being free). Auto-pick follows the gateway `/models` catalog order / `preferredIndex`; fall through remaining free models on empty/failed replies, then offline roasts. `--list-models` is the live source of truth.
 - **Pipe semantics:** help shows ONLY on a bare terminal run. Any piped input — typos, errors, valid output, prose, even an empty pipe — gets roasted. Pipes carry stdout only; `cat missing | ohmytux` roasts the empty pipe and explains `2>&1`. Do not re-add help-on-empty.
-- **`tuxrun` exit code is the wrapped command's**, the roast never changes it. `tuxrun` captures combined stdout+stderr itself, so no `2>&1` needed there.
+- **`tuxrun` / `--capture` exit code is the wrapped command's**, the roast never changes it. Both capture combined stdout+stderr themselves, so no `2>&1` needed there. Plain pipes can never carry the command itself — `--capture`/`tuxrun` exist for that.
 - **Tokens:** `max_tokens` is 1000 (reasoning models burn tokens thinking; 120/300 produced empty roasts). Roast output capped at `MAX_ROAST_CHARS`; input capped at `MAX_INPUT_CHARS`. Keep caps — they bound prompt-injection blast radius from piped text.
 - **`make check` is the gate**: py_compile + full test suite incl. live-gateway smoke (skips cleanly offline). It must stay fast and green.
 - Piped input is sent to the gateway model. Never log/store it anywhere. Offline mode (`--offline`) sends nothing.
@@ -29,6 +29,7 @@ make check
 make install                      # -> $PREFIX/bin/{ohmytux,tuxrun}
 echo "git sttus" | python3 ohmytux.py
 python3 tuxrun.py git sttus
+python3 ohmytux.py --capture git sttus
 python3 ohmytux.py --list-models
 ```
 

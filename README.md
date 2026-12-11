@@ -35,7 +35,7 @@ python3 ohmytux.py --list-models   # see what free models are on offer
 make install                       # -> $PREFIX/bin/ohmytux (Termux default)
 ```
 
-Optional: `KILO_API_KEY` in the environment unlocks paid models too; without it, only `:free` models are used, keyless. Pin one with `--model meta/muse-ember-1.1:free` or `OHMYTUX_MODEL=...`.
+Optional: `KILO_API_KEY` in the environment unlocks paid models too; without it, only free models are used, keyless. Free availability changes over time (e.g. `meta/muse-ember-1.1:free` may not stay free), so don't hardcode one — run `--list-models` for today's list, or pin with `--model ID` / `OHMYTUX_MODEL=...`. Default auto-pick follows the gateway's `preferredIndex`, then fallthrough order.
 
 ## Real output
 

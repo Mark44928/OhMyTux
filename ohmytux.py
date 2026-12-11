@@ -31,10 +31,11 @@ import urllib.error
 import urllib.request
 
 GATEWAY = "https://ai-gateway.kilo.ai/api/v1"
-ROAST_TIMEOUT = 20
+ROAST_TIMEOUT = 30
 MODELS_TIMEOUT = 15
-MAX_INPUT_CHARS = 4000
-MAX_ROAST_CHARS = 600
+MAX_INPUT_CHARS = 8000
+MAX_ROAST_CHARS = 1200
+MAX_TOKENS = 1000
 
 TUX = r"""
       .--.
@@ -121,7 +122,7 @@ def ai_roast(text, model_id, timeout=ROAST_TIMEOUT):
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": text[:MAX_INPUT_CHARS]},
         ],
-        "max_tokens": 300,
+        "max_tokens": MAX_TOKENS,
         "temperature": 0.9,
     }
     headers = {
@@ -228,7 +229,7 @@ HELP = """OhMyTux — pipe anything to Tux, get roasted.
 
 Options:
     --offline        offline roasts only (no network)
-    --model ID       pin a free model (e.g. meta/muse-ember-1.1:free)
+    --model ID       pin a model id (default: auto-pick free; see --list-models)
     --list-models    list free models from the Kilo gateway
     --no-color       plain output (also honors NO_COLOR)
 

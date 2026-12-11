@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**Run a command, get roasted for the command *and* its output.**
+**Run a command, get roasted for the command *and* its output.** · [**Live page**](https://mark44928.github.io/OhMyTux/)
 
 ```bash
 tuxrun git sttus

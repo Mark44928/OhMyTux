@@ -6,11 +6,12 @@
 
 ```bash
 tuxrun git sttus
+ohmytux --capture git sttus
 tuxrun git status
 tuxrun ls -la
 ```
 
-`tuxrun` runs your command exactly as typed, shows you its output, then hands Tux **both** `$ git sttus` and everything it printed — so Tux roasts the whole situation, not just the text. Exit code stays your command's.
+Both ways do the same thing: run your command exactly as typed, show you its output, then hand Tux **both** `$ git sttus` and everything it printed — so Tux roasts the whole situation, not just the text. Exit code stays your command's.
 
 Prefer piping yourself? That still works — Tux roasts whatever text/output you pipe in (typo, error, valid output, prose):
 
@@ -26,7 +27,7 @@ No API key. No `pip install`. Python standard library only. Works on Termux and 
 
 ## How it works
 
-1. Easiest: `tuxrun <your command>` — runs it, shows the output, then roasts command+output together. Or pipe *anything* in yourself: `something | ohmytux` (stdin must be a pipe; a bare `ohmytux` on a terminal just shows help).
+1. Easiest: `tuxrun <your command>` or `ohmytux --capture <your command>` — runs it, shows the output, then roasts command+output together. Or pipe *anything* in yourself: `something | ohmytux` (stdin must be a pipe; a bare `ohmytux` on a terminal just shows help).
 2. OhMyTux asks the [Kilo AI Gateway](https://kilo.ai/docs/gateway) for its free models (`GET /api/v1/models`, no auth) and auto-picks one — models tagged `:free` (anonymous access, 200 req/hour/IP). A preferred model wins; otherwise the first free one. Failures fall through to the next free model.
 3. It sends your input to that model's chat completion with a “you are Tux, roast them” prompt.
 4. **Offline fallback:** if the gateway is unreachable, rate-limited, or you pass `--offline`, Tux roasts from built-in lines instead. Tux never leaves you hanging.
@@ -35,6 +36,7 @@ No API key. No `pip install`. Python standard library only. Works on Termux and 
 
 ```bash
 python3 tuxrun.py git sttus        # run + roast command and output
+python3 ohmytux.py --capture git sttus
 python3 ohmytux.py --help          # (or run it bare on a terminal)
 echo "git sttus" | python3 ohmytux.py
 echo "git sttus" | python3 ohmytux.py --offline

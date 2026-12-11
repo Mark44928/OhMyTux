@@ -3,14 +3,20 @@
 
     git sttus | ohmytux
     (git status) 2>&1 | ohmytux
+    tuxrun git sttus                # recommended: command + output
 
  Reads stdin (only when piped), then asks a keyless Kilo gateway free
  model for a short roast. No API key, no pip installs — stdlib only.
  Any gateway failure falls back to built-in offline roasts, so Tux
  never leaves you hanging.
 
+ With --capture, ohmytux runs a command itself and roasts "$ cmd" +
+ output together — same payload as tuxrun, no second binary needed:
+    ohmytux --capture git sttus
+
  Usage:
     ohmytux                 man page / help (when stdin is a terminal)
+    ohmytux --capture CMD   run CMD, roast command + output together
     ohmytux --offline       force offline roasts (no network)
     ohmytux --model ID      use this free model id instead of auto-pick
     ohmytux --list-models   list free models the gateway offers
@@ -26,6 +32,8 @@ import argparse
 import json
 import os
 import random
+import shlex
+import subprocess
 import sys
 import urllib.error
 import urllib.request
@@ -222,9 +230,9 @@ def roast(text, offline=False, pinned=None):
 
 HELP = """OhMyTux — pipe anything to Tux, get roasted.
 
-Run a command and roast command+output together (recommended):
-    tuxrun git sttus
-    tuxrun git status
+Roast command + output together (both ways):
+    tuxrun git sttus                  # wrapper binary
+    ohmytux --capture git sttus       # same, built into ohmytux
 
 Or pipe text/output yourself (stdout only; errors need 2>&1):
     git sttus 2>&1 | ohmytux
@@ -233,6 +241,7 @@ Or pipe text/output yourself (stdout only; errors need 2>&1):
     ls | ohmytux
 
 Options:
+    --capture CMD    run CMD, show its output, roast "$ CMD" + output
     --offline        offline roasts only (no network)
     --model ID       pin a model id (default: auto-pick free; see --list-models)
     --list-models    list free models from the Kilo gateway
@@ -248,6 +257,8 @@ def main(argv=None):
     ap.add_argument("--offline", action="store_true", help="offline roasts only")
     ap.add_argument("--model", default=None, help="pin a free model id")
     ap.add_argument("--list-models", action="store_true", help="list free gateway models")
+    ap.add_argument("--capture", nargs=argparse.REMAINDER,
+                    help="run CMD, show output, roast command + output together")
     ap.add_argument("--no-color", action="store_true", help="plain output")
     args = ap.parse_args(argv)
 
@@ -266,11 +277,28 @@ def main(argv=None):
             print(m["id"])
         return 0
 
-    if sys.stdin.isatty():
+    cmd = [c for c in (args.capture or []) if c != "--"]
+    capture_rc = 0
+    if cmd:
+        # --capture: run it ourselves so Tux sees "$ cmd" + output, just
+        # like tuxrun — plain pipes can never carry the command itself.
+        cmd_str = " ".join(shlex.quote(c) for c in cmd)
+        proc = subprocess.run(
+            cmd_str, shell=True, stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT, text=True,
+        )
+        capture_rc = proc.returncode
+        output = proc.stdout or ""
+        sys.stdout.write(output)
+        if output and not output.endswith("\n"):
+            sys.stdout.write("\n")
+        sys.stdout.flush()
+        text = f"$ {cmd_str}\n{output}"
+    elif sys.stdin.isatty():
         print(HELP)
         return 0
-
-    text = sys.stdin.read()
+    else:
+        text = sys.stdin.read()
     if not text.strip():
         # Piped but empty: e.g. `cat missing.sh | ohmytux` — cat's error
         # went to stderr, stdout (our stdin) got nothing. Roast the empty
@@ -295,7 +323,7 @@ def main(argv=None):
         print(f"{dim}(roasted by {model_id} via Kilo free gateway){reset}")
     else:
         print(f"{dim}(offline roast — gateway unreachable or --offline){reset}")
-    return 0
+    return capture_rc
 
 
 if __name__ == "__main__":

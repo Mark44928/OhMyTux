@@ -115,5 +115,21 @@ _r2 = subprocess.run(
 )
 check("tuxrun exit code is command's", _r2.returncode == 1)
 
+# --- ohmytux --capture: built-in command+output (no tuxrun needed) ---
+_rc = subprocess.run(
+    [sys.executable, os.path.join(ROOT, "ohmytux.py"), "--offline", "--capture", "echo", "hi-capture"],
+    capture_output=True, text=True, timeout=30,
+    env={**os.environ, "TMPDIR": "/data/data/com.termux/files/usr/tmp"},
+)
+check("capture shows output before roast", "hi-capture" in _rc.stdout and "Tux:" in _rc.stdout and _rc.stdout.index("hi-capture") < _rc.stdout.index("Tux:"))
+check("capture exit ok", _rc.returncode == 0)
+
+_rc2 = subprocess.run(
+    [sys.executable, os.path.join(ROOT, "ohmytux.py"), "--offline", "--capture", "false"],
+    capture_output=True, text=True, timeout=30,
+    env={**os.environ, "TMPDIR": "/data/data/com.termux/files/usr/tmp"},
+)
+check("capture exit is command's", _rc2.returncode == 1)
+
 print(f"\n{passed} passed, {failed} failed")
 raise SystemExit(1 if failed else 0)

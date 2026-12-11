@@ -12,6 +12,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 
 passed = failed = 0
+def in_pool(line, pool, cmd="?"):
+    # pool entries may contain {cmd} placeholders; compare formatted forms
+    return any(line == t.replace("{cmd}", cmd) for t in pool)
 def check(name, cond):
     global passed, failed
     if cond:
@@ -41,9 +44,9 @@ check("first_command strips prompt", ohmytux.first_command("$ git sttus\n") == "
 # --- offline roasts (pure) ---
 r1 = ohmytux.offline_roast("git sttus\n")
 check("offline typo roast non-empty", bool(r1.strip()))
-check("offline typo names cmd", "sttus" in r1 or "git" in r1 or "?" in r1)
+check("offline typo names cmd", in_pool(r1, ohmytux.OFFLINE_TYPO, ohmytux.first_command("git sttus\n")))
 r2 = ohmytux.offline_roast("bash: foo: command not found\n")
-check("offline not-found roast", "not found" in r2.lower() or "exist" in r2.lower())
+check("offline not-found roast", in_pool(r2, ohmytux.OFFLINE_NOT_FOUND, ohmytux.first_command("bash: foo: command not found\n")))
 r3, model3 = ohmytux.roast("git sttus\n", offline=True)
 check("offline roast has no model", model3 is None and bool(r3.strip()))
 
@@ -52,7 +55,7 @@ r4 = ohmytux.offline_roast("[bat error]: 'dwfjsfjrehrf.sh': No such file or dire
 check("offline missing-file roast", bool(r4.strip()) and ("file" in r4.lower() or "luck" in r4.lower() or "dreams" in r4.lower()))
 r5 = ohmytux.offline_roast("README.md\nohmytux.py\ntests/\n")
 check("offline valid-output roast", bool(r5.strip()))
-check("offline valid-output is ANY line", any(x in r5 for x in ("tears", "penguin", "standards", "/dev/null")))
+check("offline valid-output comes from ANY pool", r5 in ohmytux.OFFLINE_ANY)
 r6 = ohmytux.offline_roast("hello world this is fine prose\nsecond line here\n")
 check("offline prose roast non-empty", bool(r6.strip()))
 

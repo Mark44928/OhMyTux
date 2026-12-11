@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OhMyTux — pipe anything to Tux, get roasted</title>
+<meta name="description" content="Run a command and get roasted for the command and its output. Python CLI, keyless Kilo free gateway with offline fallback. Stdlib only, zero dependencies.">
+<meta name="author" content="Mark44928">
+<meta name="theme-color" content="#b45309">
+<link rel="canonical" href="https://mark44928.github.io/OhMyTux/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Mark44928">
+<meta property="og:title" content="OhMyTux — pipe anything to Tux, get roasted">
+<meta property="og:description" content="Run a command and get roasted for the command and its output. Python CLI, keyless Kilo free gateway with offline fallback. Stdlib only, zero dependencies.">
+<meta property="og:url" content="https://mark44928.github.io/OhMyTux/">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="OhMyTux — pipe anything to Tux, get roasted">
+<meta name="twitter:description" content="Run a command and get roasted for the command and its output. Python CLI, keyless Kilo free gateway with offline fallback. Stdlib only, zero dependencies.">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "OhMyTux", "url": "https://mark44928.github.io/OhMyTux/", "description": "Pipe anything to Tux and get roasted: typos, errors, valid output, prose. Python CLI, keyless Kilo free gateway with offline fallback. Stdlib only, zero dependencies.", "author": {"@type": "Person", "name": "Mark44928", "url": "https://github.com/Mark44928"}, "license": "https://github.com/Mark44928/OhMyTux/blob/main/LICENSE", "programmingLanguage": "Python", "applicationCategory": "UtilitiesApplication", "operatingSystem": "Android, Linux"}</script>
+<style>
+:root{--bg:#f4f1ea;--card:#fffdf9;--fg:#1d1b16;--muted:#6b6558;--accent:#b45309;--line:#e7e1d5}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;max-width:780px;margin:2rem auto;background:var(--card);color:var(--fg);line-height:1.7;padding:2.5rem 2.75rem;border-radius:10px;box-shadow:0 1px 3px rgba(29,27,22,.08);border-top:3px solid var(--accent);-webkit-font-smoothing:antialiased}
+h1{font-family:Georgia,"Iowan Old Style","Times New Roman",serif;font-size:2.1rem;font-weight:700;margin:0 0 .4rem;letter-spacing:-.01em}
+h2{font-family:Georgia,"Iowan Old Style","Times New Roman",serif;font-size:1.2rem;font-weight:600;margin:2rem 0 .8rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+p,li{color:var(--muted)}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+pre{background:#1d1b16;color:#e7e1d5;border-radius:8px;padding:1.1rem 1.25rem;overflow-x:auto;font-size:.85rem;line-height:1.5}
+code{background:#f0ece2;padding:.1em .35em;border-radius:4px;font-size:.9em;color:#1d1b16}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+ul{padding-left:1.25rem}
+li{margin:.3rem 0}
+footer{color:var(--muted);font-size:.85rem;margin-top:3rem}
+img{max-width:100%}
+.tux{float:right;margin:0 0 1rem 1.5rem;background:#1d1b16;color:#e7e1d5;border-radius:8px;padding:1rem 1.25rem;font-size:.85rem;line-height:1.25}
+table{border-collapse:collapse;margin:.5rem 0}
+th,td{text-align:left;padding:.35rem .8rem;border-bottom:1px solid var(--line);font-size:.92rem}
+th{color:var(--fg);font-weight:600}
+@media(max-width:600px){body{margin:0;border-radius:0;padding:1.5rem}.tux{float:none;margin:0 0 1rem}}
+</style>
+</head>
+<body>
+
+<h1>OhMyTux</h1>
+
+<pre class="tux">
+   .--.
+  |o_o |
+  |:_/ |
+ //   \ \
+(|     | )
+/'\_   _/`\
+\___)=(___/</pre>
+
+<p>Pipe anything to Tux and get roasted. <code>tuxrun</code> runs your command, shows its output, then hands Tux <strong>both</strong> the command and everything it printed — so Tux roasts the whole situation, not just the text. Typos, errors, valid output, prose, even an empty pipe. Zero dependencies, Python standard library only, keyless Kilo free gateway with offline fallback. Works on Termux and Linux.</p>
+
+<p><a href="https://github.com/Mark44928/OhMyTux">Source</a> · <a href="https://github.com/Mark44928/OhMyTux/blob/main/README.md">README</a></p>
+
+<hr>
+
+<h2>Quick start</h2>
+<pre>tuxrun git sttus                # run + roast command and output
+tuxrun ls -la
+git sttus 2>&1 | ohmytux        # or pipe it yourself (stdout only)
+echo "git sttus" | ohmytux --offline
+ohmytux --list-models           # today's free models (keyless)</pre>
+
+<h2>Real output</h2>
+<pre>$ tuxrun git sttus
+git: 'sttus' is not a git command. See 'git --help'.
+
+The most similar command is
+	status
+
+      .--.
+     |o_o |
+     |:_/ |
+    //   \ \
+   (|     | )
+  /'\_   _/`\
+  \___)=(___/
+Tux: Git is being unusually polite by suggesting "status" instead of just
+rejecting your keyboard smash. Commit to spelling it right before
+you commit any code.</pre>
+<p>(Live AI roast; the auto-picked free model varies. Offline fallback lines ship in the repo.)</p>
+
+<h2>How it works</h2>
+<table>
+  <tr><th>Step</th><th>What happens</th></tr>
+  <tr><td><code>tuxrun &lt;cmd&gt;</code></td><td>Runs your command via the shell, prints combined stdout+stderr, exits with your command's code.</td></tr>
+  <tr><td>Auto-pick</td><td>Fetches the Kilo gateway catalog (<code>/models</code>, no auth) and picks a free model — <code>:free</code> or <code>isFree</code>. Failures fall through to the next free model.</td></tr>
+  <tr><td>Roast</td><td><code>POST /chat/completions</code>, <code>max_tokens: 1000</code>, “You are Tux” prompt. Keyless; optional <code>KILO_API_KEY</code> env.</td></tr>
+  <tr><td>Offline</td><td>Gateway down, rate-limited (200/h/IP anonymous), or <code>--offline</code>: built-in roast lines. Tux never leaves you hanging.</td></tr>
+</table>
+
+<h2>Why Python</h2>
+<p>JSON, HTTP, pipes and subprocess glue are all stdlib one-liners. C or C++ would need a hand-rolled HTTP/JSON client for zero user benefit. Python <code>urllib</code> + <code>sys.stdin.isatty()</code> does the whole job.</p>
+
+<h2>More from Mark44928</h2>
+<ul>
+  <li><a href="https://github.com/Mark44928/TuxMorph">TuxMorph</a> — living ASCII Tux that reacts to load, RAM, battery and time</li>
+  <li><a href="https://github.com/Mark44928/SnakTUI">SnakTUI</a> — neon terminal Snake in Python + Textual</li>
+  <li><a href="https://github.com/Mark44928/M3UonWeb">M3UonWeb</a> — browser M3U/M3U8 + DASH playlist player PWA</li>
+  <li><a href="https://github.com/Mark44928">GitHub profile</a> · <a href="https://mark44928.github.io/Mark44928/">project hub</a></li>
+</ul>
+
+<footer>MIT · Termux + Linux · by <a href="https://github.com/Mark44928">Mark44928</a></footer>
+
+</body>
+</html>

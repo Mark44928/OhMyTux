@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ohmytux"
-version = "0.1.0"
+version = "0.2.0"
 description = "Pipe anything to Tux and get roasted. Keyless Kilo free-gateway roasts with offline fallback, stdlib only."
 readme = "README.md"
 requires-python = ">=3.9"

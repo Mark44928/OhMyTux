@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Pipe anything to Tux and get roasted. Keyless Kilo free-gateway roasts with offline fallback, stdlib only."
 readme = "README.md"
 requires-python = ">=3.9"
-license = { text = "MIT" }
+license = "MIT"
 authors = [{ name = "Mark44928" }]
 keywords = ["tux", "roast", "humor", "cli", "termux", "linux", "kilo"]
 

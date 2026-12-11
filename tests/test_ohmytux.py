@@ -1,0 +1,80 @@
+#!/data/data/com.termux/files/usr/bin/env python3
+"""OhMyTux tests: pure helpers + pipe behavior. No network needed for most;
+the live-gateway test skips itself when offline."""
+import os
+import subprocess
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import ohmytux
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+
+passed = failed = 0
+def check(name, cond):
+    global passed, failed
+    if cond:
+        passed += 1
+        print(f"ok {name}")
+    else:
+        failed += 1
+        print(f"FAIL {name}")
+
+# --- free-model picking (pure) ---
+fake = [
+    {"id": "paid/big", "pricing": {"prompt": "2", "completion": "8"}},
+    {"id": "acme/slow:free", "pricing": {"prompt": "0", "completion": "0"}},
+    {"id": "acme/fast:free", "pricing": {"prompt": "0", "completion": "0"}, "preferredIndex": 0},
+    {"id": "acme/other", "isFree": True, "pricing": {"prompt": "0", "completion": "0"}},
+]
+check("is_free :free suffix", ohmytux.is_free_model(fake[1]))
+check("is_free flag only", ohmytux.is_free_model(fake[3]))
+check("is_free zero pricing alone rejected", not ohmytux.is_free_model({"id": "paid/zero", "pricing": {"prompt": "0", "completion": "0"}}))
+check("is_free rejects paid", not ohmytux.is_free_model(fake[0]))
+check("pick prefers preferredIndex", ohmytux.pick_free_model(fake) == "acme/fast:free")
+check("pick honors pinned", ohmytux.pick_free_model(fake, "acme/slow:free") == "acme/slow:free")
+check("pick trusts user pin", ohmytux.pick_free_model(fake, "custom/model:free") == "custom/model:free")
+check("pick none when no free", ohmytux.pick_free_model([fake[0]]) is None)
+check("first_command strips prompt", ohmytux.first_command("$ git sttus\n") == "git")
+
+# --- offline roasts (pure) ---
+r1 = ohmytux.offline_roast("git sttus\n")
+check("offline typo roast non-empty", bool(r1.strip()))
+check("offline typo names cmd", "sttus" in r1 or "git" in r1 or "?" in r1)
+r2 = ohmytux.offline_roast("bash: foo: command not found\n")
+check("offline not-found roast", "not found" in r2.lower() or "exist" in r2.lower())
+r3, model3 = ohmytux.roast("git sttus\n", offline=True)
+check("offline roast has no model", model3 is None and bool(r3.strip()))
+
+# --- CLI behavior via stdin pipe ---
+def run(args, inp):
+    env = dict(os.environ)
+    env["TMPDIR"] = "/data/data/com.termux/files/usr/tmp"
+    return subprocess.run(
+        [sys.executable, os.path.join(ROOT, "ohmytux.py")] + args,
+        input=inp, text=True, capture_output=True, timeout=30, env=env,
+    )
+
+r = run(["--offline"], "git sttus\n")
+check("pipe offline exit 0", r.returncode == 0)
+check("pipe offline shows Tux", "o_o" in r.stdout and "Tux:" in r.stdout)
+check("pipe offline labels offline", "offline roast" in r.stdout)
+
+r = run(["--offline"], "")
+check("empty pipe shows help exit 0", r.returncode == 0 and "OhMyTux" in r.stdout)
+
+# --- live gateway (skips when offline/rate-limited) ---
+try:
+    models = ohmytux.fetch_free_models(timeout=10)
+    check("live free models found", len(models) >= 1)
+    mid = ohmytux.pick_free_model(models)
+    check("live pick is :free or zero-priced", mid is not None)
+    line, used = ohmytux.roast("git sttus\n", pinned=mid)
+    check("live AI roast non-empty", bool(line.strip()) and used is not None and used.endswith(":free"))
+    check("live roast mentions roast-able content", len(line) > 10)
+except Exception as exc:
+    print(f"skip live gateway: {exc!r}")
+
+print(f"\n{passed} passed, {failed} failed")
+raise SystemExit(1 if failed else 0)

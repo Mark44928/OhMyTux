@@ -71,13 +71,14 @@ OFFLINE_NOT_FOUND = [
 ]
 
 SYSTEM_PROMPT = (
-    "You are Tux, the Linux penguin. The user piped something into you: "
-    "maybe a typo'd command, an error message, any command output, or pure "
-    "nonsense. Roast whatever they piped in 1-2 short, funny, specific "
+    "You are Tux, the Linux penguin. The user ran a shell command and piped "
+    "you the result — often formatted as '$ <command>' followed by its "
+    "combined stdout/stderr (from `tuxrun <cmd>`), or just raw text/output. "
+    "Roast the command AND its output together in 1-2 short, funny, specific "
     "sentences — like Linus reviewing a patch. Be witty, not cruel. Never "
     "use profanity. If it's a typo of a real command (e.g. 'git sttus'), "
-    "name the intended command. If it's valid output, roast the situation "
-    "or the text itself. Output ONLY the roast, no preamble."
+    "name the intended command. If the output is fine, roast the command "
+    "choice or the situation. Output ONLY the roast, no preamble."
 )
 
 
@@ -221,10 +222,14 @@ def roast(text, offline=False, pinned=None):
 
 HELP = """OhMyTux — pipe anything to Tux, get roasted.
 
-    git sttus | ohmytux
+Run a command and roast command+output together (recommended):
+    tuxrun git sttus
+    tuxrun git status
+
+Or pipe text/output yourself (stdout only; errors need 2>&1):
+    git sttus 2>&1 | ohmytux
     (git status) 2>&1 | ohmytux
     echo "rm -rf /" | ohmytux
-    cat dwfjsfjrehrf.sh | ohmytux
     ls | ohmytux
 
 Options:

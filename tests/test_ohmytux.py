@@ -93,5 +93,24 @@ try:
 except Exception as exc:
     print(f"skip live gateway: {exc!r}")
 
+# --- tuxrun: command + output both reach Tux ---
+sys.path.insert(0, ROOT)
+import tuxrun as _tuxrun_mod  # noqa: E402
+_r = subprocess.run(
+    [sys.executable, os.path.join(ROOT, "tuxrun.py"), "--offline", "echo", "hello-from-cmd"],
+    capture_output=True, text=True, timeout=30,
+    env={**os.environ, "TMPDIR": "/data/data/com.termux/files/usr/tmp"},
+)
+check("tuxrun shows output", "hello-from-cmd" in _r.stdout)
+check("tuxrun roasts after output", "Tux:" in _r.stdout and _r.stdout.index("hello-from-cmd") < _r.stdout.index("Tux:"))
+check("tuxrun exit passthrough ok", _r.returncode == 0)
+
+_r2 = subprocess.run(
+    [sys.executable, os.path.join(ROOT, "tuxrun.py"), "--offline", "false"],
+    capture_output=True, text=True, timeout=30,
+    env={**os.environ, "TMPDIR": "/data/data/com.termux/files/usr/tmp"},
+)
+check("tuxrun exit code is command's", _r2.returncode == 1)
+
 print(f"\n{passed} passed, {failed} failed")
 raise SystemExit(1 if failed else 0)

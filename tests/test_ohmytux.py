@@ -150,5 +150,20 @@ _br2 = subprocess.run(
 )
 check("bare cmd exit is command's", _br2.returncode == 1)
 
+# --- boxed layout + hard roast (pure) ---
+_hb = ohmytux.boxed_tux("hello hard world", "acme/m:free", hard=True)
+check("hard box corner label", _hb.splitlines()[0].startswith("╭ 🔥 Tux "))
+check("hard box credit", "HARD ROAST" in _hb and "hello hard world" in _hb)
+_nb = ohmytux.boxed_tux("hello calm world", None)
+check("calm box corner label", _nb.splitlines()[0].startswith("╭ Tux "))
+for _ in range(8):
+    assert ohmytux.offline_roast("git sttus\n", hard=True) in ohmytux.OFFLINE_HARD
+check("hard offline pool", True)
+import io as _io
+_buf = _io.StringIO(); _old = sys.stdout; sys.stdout = _buf
+try: ohmytux.show_roast("unit hard", "acme/m:free", color=True, hard=True)
+finally: sys.stdout = _old
+check("hard color is bold red whole-frame", _buf.getvalue().startswith("\033[1;31m") and "🔥" in _buf.getvalue())
+
 print(f"\n{passed} passed, {failed} failed")
 raise SystemExit(1 if failed else 0)

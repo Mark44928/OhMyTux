@@ -8,6 +8,7 @@
 ohmytux git sttus
 ohmytux git status
 ohmytux ls -la
+ohmytux --hard-roast git sttus   # merciless mode: whole Tux goes bold red
 ```
 
 Just `ohmytux <command>` — it runs your command exactly as typed, shows you its output, then hands Tux **both** `$ git sttus` and everything it printed, so Tux roasts the whole situation, not just the text. Exit code stays your command's. (`--capture` is the same thing spelled out; `tuxrun` is the wrapper binary.)
@@ -30,6 +31,7 @@ No API key. No `pip install`. Python standard library only. Works on Termux and 
 2. OhMyTux asks the [Kilo AI Gateway](https://kilo.ai/docs/gateway) for its free models (`GET /api/v1/models`, no auth) and auto-picks one — models tagged `:free` (anonymous access, 200 req/hour/IP). A preferred model wins; otherwise the first free one. Failures fall through to the next free model.
 3. It sends your input to that model's chat completion with a “you are Tux, roast them” prompt.
 4. **Offline fallback:** if the gateway is unreachable, rate-limited, or you pass `--offline`, Tux roasts from built-in lines instead. Tux never leaves you hanging.
+5. **Hard mode (`--hard-roast`):** unleashed prompt (merciless, still no profanity) + harder offline lines; the whole boxed Tux — border, label, figure — renders bold red in color mode.
 
 ## Quick start
 

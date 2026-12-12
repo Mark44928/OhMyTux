@@ -34,6 +34,7 @@ import argparse
 import json
 import os
 import random
+import shutil
 import shlex
 import subprocess
 import sys
@@ -59,8 +60,7 @@ TUX = r"""
   \___)=(___/
 """
 
-# Prefer the system cowsay Tux; fall back to the ASCII above when absent.
-# (shortcut: needs `cowsay` on PATH for the bubble, embedded art otherwise)
+# Roast renders in the boxed panel below (drawn in-process, no cowsay dep).
 
 # Offline roasts: generic lines + targeted lines for common fat fingers.
 OFFLINE_GENERIC = [
@@ -94,6 +94,16 @@ SYSTEM_PROMPT = (
     "use profanity. If it's a typo of a real command (e.g. 'git sttus'), "
     "name the intended command. If the output is fine, roast the command "
     "choice or the situation. Output ONLY the roast, no preamble."
+)
+
+
+HARD_SYSTEM_PROMPT = (
+    "You are Tux, the Linux penguin, UNLEASHED. The user ran a shell command "
+    "and piped you the result — often '$ <command>' plus combined output. "
+    "Roast them HARD: merciless, sarcastic, zero mercy, like Linus on a bad "
+    "patch — but still no profanity and no personal cruelty. 2-3 short, "
+    "devastating, specific sentences. Name the intended command if it's a typo. "
+    "Output ONLY the roast, no preamble."
 )
 
 
@@ -131,11 +141,11 @@ def fetch_free_models(timeout=MODELS_TIMEOUT):
     return [m for m in data.get("data", []) if is_free_model(m)]
 
 
-def ai_roast(text, model_id, timeout=ROAST_TIMEOUT):
+def ai_roast(text, model_id, timeout=ROAST_TIMEOUT, hard=False):
     body = {
         "model": model_id,
         "messages": [
-            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "system", "content": HARD_SYSTEM_PROMPT if hard else SYSTEM_PROMPT},
             {"role": "user", "content": text[:MAX_INPUT_CHARS]},
         ],
         "max_tokens": MAX_TOKENS,
@@ -185,11 +195,22 @@ OFFLINE_FILE = [
     "'{cmd}'? No such file. No such luck either.",
 ]
 
-def offline_roast(text):
+OFFLINE_HARD = [
+    "Oh, beautiful. A masterclass in how NOT to use a terminal. I've seen better from a goldfish with a keyboard.",
+    "I have reviewed your output. I have reviewed my life choices that led me here. Both disappoint me.",
+    "That wasn't a command, that was a cry for help typed at terminal velocity.",
+    "Somewhere, a kernel just filed a restraining order against your shell history.",
+    "Your fingers held a meeting, voted unanimously, and still produced this.",
+    "I've booted in 0.4 seconds and spent every one of them being smarter than this.",
+]
+
+def offline_roast(text, hard=False):
     low = text.lower()
     if "empty pipe" in low:
         return ("Empty pipe. Bold move, piping literally nothing to a penguin. "
                 "(Hint: errors go to stderr — use 2>&1 to actually pipe them.)")
+    if hard:
+        return random.choice(OFFLINE_HARD)
     cmd = first_command(text)
     # file-ish errors first: "No such file", ".sh': No such", "os error 2"
     if ("no such file" in low or "os error 2" in low
@@ -207,7 +228,7 @@ def offline_roast(text):
     return random.choice(OFFLINE_ANY)
 
 
-def roast(text, offline=False, pinned=None):
+def roast(text, offline=False, pinned=None, hard=False):
     """Return (roast, model_id_or_None). Never raises.
 
     Tries the pinned/auto-picked free model first, then falls through
@@ -229,10 +250,10 @@ def roast(text, offline=False, pinned=None):
                 candidates.append(m["id"])
         for model_id in candidates:
             try:
-                return ai_roast(text, model_id), model_id
+                return ai_roast(text, model_id, hard=hard), model_id
             except Exception:
                 continue  # try next free model; offline is the last resort
-    return offline_roast(text), None
+    return offline_roast(text, hard=hard), None
 
 
 HELP = """OhMyTux — pipe anything to Tux, get roasted.
@@ -250,6 +271,7 @@ Or pipe text/output yourself (stdout only; errors need 2>&1):
 
 Options:
     --capture CMD    run CMD, show its output, roast "$ CMD" + output
+    --hard-roast     roast MUCH harder; whole Tux goes bold red
     --offline        offline roasts only (no network)
     --model ID       pin a model id (default: auto-pick free; see --list-models)
     --list-models    list free models from the Kilo gateway
@@ -260,24 +282,55 @@ Gate: https://ai-gateway.kilo.ai/api/v1 (anonymous free models)
 """
 
 
-def cowsay_tux(line, width=72):
-    """Render `line` via `cowsay -f tux`; None when cowsay is unavailable."""
-    try:
-        proc = subprocess.run(
-            ["cowsay", "-f", "tux", "-W", str(width), line],
-            capture_output=True, text=True, timeout=10,
-        )
-    except Exception:
-        return None
-    if proc.returncode != 0 or not proc.stdout.strip():
-        return None
-    return proc.stdout.rstrip("\n")
+def wrap_text(text, width):
+    """Word-wrap plain text to `width` cols (long words hard-split)."""
+    words = " ".join(str(text).split()).split(" ")
+    lines, cur = [], ""
+    for w in words:
+        while len(w) > width:
+            if cur:
+                lines.append(cur)
+                cur = ""
+            lines.append(w[:width])
+            w = w[width:]
+        if not cur:
+            cur = w
+        elif len(cur) + 1 + len(w) <= width:
+            cur += " " + w
+        else:
+            lines.append(cur)
+            cur = w
+    if cur or not lines:
+        lines.append(cur)
+    return lines
 
 
-def roast_with_thinking(text, offline, pinned, color, out):
+def boxed_tux(answer, model_id, hard=False, width=None):
+    """Rounded box, ` Tux ` label on top-left border, roast inside,
+    Tux figure below. Hard mode labels the corner 🔥 (plain: Tux).
+    Width fits the terminal (max 72 cols); paragraphs preserved."""
+    if width is None:
+        width = min(72, max(40, shutil.get_terminal_size((64, 24)).columns - 2))
+    inner = max(20, width - 4)
+    title = " 🔥 Tux " if hard else " Tux "
+    note = f"(roasted by {model_id} via Kilo free gateway)" if model_id else "(offline roast — gateway unreachable or --offline)"
+    if hard:
+        note += " · HARD ROAST"
+    top_inner = max(0, width - len(title))
+    lines = [f"╭{title}{'─' * top_inner}╮"]
+    for para in str(answer).split("\n"):
+        for chunk in wrap_text(para, inner):
+            lines.append(f"│ {chunk:<{inner}} │")
+    lines.append(f"╰{'─' * width}╯")
+    lines.append("")
+    lines.extend(TUX.strip("\n").splitlines())
+    lines.append(note)
+    return "\n".join(lines)
+
+def roast_with_thinking(text, offline, pinned, color, out, hard=False):
     """Roast; on a tty show one `thinking…` line, always cleared after."""
     if not (color and out.isatty()):
-        return roast(text, offline=offline, pinned=pinned)
+        return roast(text, offline=offline, pinned=pinned, hard=hard)
     stop = threading.Event()
 
     def think():
@@ -291,7 +344,7 @@ def roast_with_thinking(text, offline, pinned, color, out):
     t = threading.Thread(target=think, daemon=True)
     t.start()
     try:
-        return roast(text, offline=offline, pinned=pinned)
+        return roast(text, offline=offline, pinned=pinned, hard=hard)
     finally:
         stop.set()
         t.join(timeout=1)
@@ -299,21 +352,27 @@ def roast_with_thinking(text, offline, pinned, color, out):
         out.flush()
 
 
-def show_roast(line, model_id, color):
-    """Print the roast once: cowsay bubble when available."""
-    bubble = cowsay_tux(line)
-    if bubble is not None:
-        print(bubble)
-    else:
-        print(TUX.rstrip())
-        print(f"{'\033[1m' if color else ''}Tux:{'\033[0m' if color else ''} {line}")
-    note = f"(roasted by {model_id} via Kilo free gateway)" if model_id else "(offline roast — gateway unreachable or --offline)"
-    print(f"{'\033[2m' if color else ''}{note}{'\033[0m' if color else ''}")
+def show_roast(line, model_id, color, hard=False):
+    """Print the roast once in the boxed Tux layout.
+
+    Hard mode + color: the WHOLE frame (box, label, figure, note)
+    goes bold bright-red. Plain mode is the same box, uncolored.
+    """
+    boxed = boxed_tux(line, model_id, hard=hard)
+    if color and hard:
+        boxed = "\033[1;31m" + boxed + "\033[0m"
+    elif color:
+        rows = boxed.splitlines()
+        rows[0] = rows[0].replace(" Tux ", "\033[1m Tux \033[0m", 1)
+        rows[-1] = f"\033[2m{rows[-1]}\033[0m"
+        boxed = "\n".join(rows)
+    print(boxed)
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(add_help=True, description="OhMyTux roasts piped commands.")
     ap.add_argument("--offline", action="store_true", help="offline roasts only")
+    ap.add_argument("--hard-roast", action="store_true", help="roast MUCH harder (whole Tux bold red in color mode)")
     ap.add_argument("--model", default=None, help="pin a free model id")
     ap.add_argument("--list-models", action="store_true", help="list free gateway models")
     ap.add_argument("--capture", nargs=argparse.REMAINDER,
@@ -370,13 +429,13 @@ def main(argv=None):
         # pipe itself; only a bare terminal run shows help.
         empty = "(empty pipe — the command before | ohmytux printed nothing to stdout; its errors went to stderr, which pipes don't carry. Try: cat missing.sh 2>&1 | ohmytux)"
         pinned = args.model or os.environ.get("OHMYTUX_MODEL") or None
-        line, model_id = roast_with_thinking(empty, offline=args.offline, pinned=pinned, color=color, out=sys.stdout)
-        show_roast(line, model_id, color)
+        line, model_id = roast_with_thinking(empty, offline=args.offline, pinned=pinned, color=color, out=sys.stdout, hard=args.hard_roast)
+        show_roast(line, model_id, color, hard=args.hard_roast)
         return 0
 
     pinned = args.model or os.environ.get("OHMYTUX_MODEL") or None
-    line, model_id = roast_with_thinking(text, offline=args.offline, pinned=pinned, color=color, out=sys.stdout)
-    show_roast(line, model_id, color)
+    line, model_id = roast_with_thinking(text, offline=args.offline, pinned=pinned, color=color, out=sys.stdout, hard=args.hard_roast)
+    show_roast(line, model_id, color, hard=args.hard_roast)
     return capture_rc
 
 

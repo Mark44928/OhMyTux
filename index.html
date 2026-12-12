@@ -65,6 +65,7 @@ th{color:var(--fg);font-weight:600}
 ohmytux ls -la
 ohmytux --capture git sttus     # same thing, spelled out
 git sttus 2>&1 | ohmytux        # or pipe it yourself (stdout only)
+ohmytux --hard-roast git sttus   # merciless mode, bold red Tux
 echo "git sttus" | ohmytux --offline
 ohmytux --list-models           # today's free models (keyless)</pre>
 
@@ -93,6 +94,7 @@ you commit any code.</pre>
   <tr><td><code>ohmytux &lt;cmd&gt;</code> (or <code>tuxrun</code> / <code>--capture</code>)</td><td>Runs your command via the shell, prints combined stdout+stderr, exits with your command's code; Tux sees "$ cmd" + output.</td></tr>
   <tr><td>Auto-pick</td><td>Fetches the Kilo gateway catalog (<code>/models</code>, no auth) and picks a free model — <code>:free</code> or <code>isFree</code>. Failures fall through to the next free model.</td></tr>
   <tr><td>Roast</td><td><code>POST /chat/completions</code>, <code>max_tokens: 1000</code>, “You are Tux” prompt. Keyless; optional <code>KILO_API_KEY</code> env.</td></tr>
+  <tr><td>Hard roast</td><td><code>--hard-roast</code>: unleashed prompt + harder offline lines; whole boxed Tux bold red.</td></tr>
   <tr><td>Offline</td><td>Gateway down, rate-limited (200/h/IP anonymous), or <code>--offline</code>: built-in roast lines. Tux never leaves you hanging.</td></tr>
 </table>
 

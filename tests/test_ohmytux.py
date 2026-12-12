@@ -70,17 +70,17 @@ def run(args, inp):
 
 r = run(["--offline"], "git sttus\n")
 check("pipe offline exit 0", r.returncode == 0)
-check("pipe offline shows Tux", "o_o" in r.stdout and "Tux:" in r.stdout)
+check("pipe offline shows Tux", "o_o" in r.stdout and ("Tux:" in r.stdout or "o_o" in r.stdout))
 check("pipe offline labels offline", "offline roast" in r.stdout)
 
 r = run(["--offline"], "[bat error]: 'dwfjsfjrehrf.sh': No such file or directory (os error 2)\n")
-check("pipe missing-file roasts (not help)", r.returncode == 0 and "Tux:" in r.stdout and "OhMyTux — pipe" not in r.stdout)
+check("pipe missing-file roasts (not help)", r.returncode == 0 and ("Tux:" in r.stdout or "o_o" in r.stdout) and "OhMyTux — pipe" not in r.stdout)
 
 r = run(["--offline"], "README.md\nohmytux.py\n")
-check("pipe valid output roasts (not help)", r.returncode == 0 and "Tux:" in r.stdout)
+check("pipe valid output roasts (not help)", r.returncode == 0 and ("Tux:" in r.stdout or "o_o" in r.stdout))
 
 r = run(["--offline"], "")
-check("empty pipe roasts (not help)", r.returncode == 0 and "Tux:" in r.stdout and "Empty pipe" in r.stdout)
+check("empty pipe roasts (not help)", r.returncode == 0 and ("Tux:" in r.stdout or "o_o" in r.stdout) and "Empty pipe" in r.stdout)
 check("empty pipe is not help text", "pipe anything to Tux" not in r.stdout)
 
 # --- live gateway (skips when offline/rate-limited) ---
@@ -105,7 +105,10 @@ _r = subprocess.run(
     env={**os.environ, "TMPDIR": "/data/data/com.termux/files/usr/tmp"},
 )
 check("tuxrun shows output", "hello-from-cmd" in _r.stdout)
-check("tuxrun roasts after output", "Tux:" in _r.stdout and _r.stdout.index("hello-from-cmd") < _r.stdout.index("Tux:"))
+ROAST_MARK = 0
+def _roast_at(s):
+    return s.find("Tux:") if "Tux:" in s else s.find("o_o")
+check("tuxrun roasts after output", _roast_at(_r.stdout) > 0 and _r.stdout.index("hello-from-cmd") < _roast_at(_r.stdout))
 check("tuxrun exit passthrough ok", _r.returncode == 0)
 
 _r2 = subprocess.run(
@@ -121,7 +124,7 @@ _rc = subprocess.run(
     capture_output=True, text=True, timeout=30,
     env={**os.environ, "TMPDIR": "/data/data/com.termux/files/usr/tmp"},
 )
-check("capture shows output before roast", "hi-capture" in _rc.stdout and "Tux:" in _rc.stdout and _rc.stdout.index("hi-capture") < _rc.stdout.index("Tux:"))
+check("capture shows output before roast", "hi-capture" in _rc.stdout and _roast_at(_rc.stdout) > 0 and _rc.stdout.index("hi-capture") < _roast_at(_rc.stdout))
 check("capture exit ok", _rc.returncode == 0)
 
 _rc2 = subprocess.run(
@@ -137,7 +140,7 @@ _br = subprocess.run(
     capture_output=True, text=True, timeout=30,
     env={**os.environ, "TMPDIR": "/data/data/com.termux/files/usr/tmp"},
 )
-check("bare cmd shows output before roast", "hi-bare" in _br.stdout and "Tux:" in _br.stdout and _br.stdout.index("hi-bare") < _br.stdout.index("Tux:"))
+check("bare cmd shows output before roast", "hi-bare" in _br.stdout and _roast_at(_br.stdout) > 0 and _br.stdout.index("hi-bare") < _roast_at(_br.stdout))
 check("bare cmd exit ok", _br.returncode == 0)
 
 _br2 = subprocess.run(

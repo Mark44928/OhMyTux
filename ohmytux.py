@@ -60,6 +60,9 @@ TUX = r"""
   \___)=(___/
 """
 
+# Prefer the system cowsay Tux; fall back to the ASCII above when absent.
+# (shortcut: needs `cowsay` on PATH for the bubble, embedded art otherwise)
+
 # Face Tux wears while roasting (color mode only; plain text unchanged).
 TUX_ROASTING = [
     r"""
@@ -298,11 +301,29 @@ Gate: https://ai-gateway.kilo.ai/api/v1 (anonymous free models)
 """
 
 
+def cowsay_tux(line, width=72):
+    """Render `line` via `cowsay -f tux`; None when cowsay is unavailable."""
+    try:
+        proc = subprocess.run(
+            ["cowsay", "-f", "tux", "-W", str(width), line],
+            capture_output=True, text=True, timeout=10,
+        )
+    except Exception:
+        return None
+    if proc.returncode != 0 or not proc.stdout.strip():
+        return None
+    return proc.stdout.rstrip("\n")
+
+
 def show_roast(line, model_id, color):
-    """Print Tux + roast: animated faces while thinking, framed verdict."""
+    """Print roast: cowsay Tux bubble when available, framed in color."""
+    bubble = cowsay_tux(line)
     if not color:
-        print(TUX.rstrip())
-        print(f"Tux: {line}")
+        if bubble is not None:
+            print(bubble)
+        else:
+            print(TUX.rstrip())
+            print(f"Tux: {line}")
         if model_id:
             print(f"(roasted by {model_id} via Kilo free gateway)")
         else:
@@ -314,8 +335,11 @@ def show_roast(line, model_id, color):
     reset = "\033[0m"
     sep = "─" * shutil.get_terminal_size((80, 24)).columns
     print(f"{bold}{green}{sep}{reset}")
-    print(TUX.rstrip())
-    print(f"{bold}Tux:{reset} {line}")
+    if bubble is not None:
+        print(bubble)
+    else:
+        print(TUX.rstrip())
+        print(f"{bold}Tux:{reset} {line}")
     if model_id:
         print(f"{dim}(roasted by {model_id} via Kilo free gateway){reset}")
     else:

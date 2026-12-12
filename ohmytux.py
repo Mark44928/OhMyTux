@@ -232,11 +232,201 @@ OFFLINE_HARD = [
     "I've booted in 0.4 seconds and spent every one of them being smarter than this.",
 ]
 
+KNOWN_GOOD = {"status", "add", "commit", "push", "pull", "log", "diff", "clone", "branch", "checkout", "merge", "stash", "ls", "cat", "cd"}
+KNOWN_COMMANDS = {    "status",
+    "stats",
+    "commit",
+    "push",
+    "pull",
+    "checkout",
+    "branch",
+    "log",
+    "lg",
+    "diff",
+    "dfif",
+    "add",
+    "ad",
+    "clone",
+    "merge",
+    "stash",
+    "ls",
+    "sl",
+    "ll",
+    "cd",
+    "pwd",
+    "cat",
+    "ct",
+    "echo",
+    "grep",
+    "find",
+    "cp",
+    "mv",
+    "rm",
+    "mkdir",
+    "touch",
+    "chmod",
+    "curl",
+    "wget",
+    "python",
+    "pip",
+    "pip3",
+    "make",
+    "git",
+    "gi",
+    "npm",
+    "node",
+    "ssh",
+    "scp",
+    "tar",
+    "tar",
+    "zip",
+    "unzip",
+    "ps",
+    "top",
+    "htop",
+    "kill",
+    "kll",
+    "sudo",
+    "apt",
+    "apt-get",
+    "pkg",
+    "brew",
+    "docker",
+    "kubectl",
+    "vim",
+    "vi",
+    "nano",
+    "code",
+    "cod",
+
+}
+
+def _edit_distance(a: str, b: str) -> int:
+    if a == b:
+        return 0
+    la, lb = len(a), len(b)
+    if not la:
+        return lb
+    if not lb:
+        return la
+    prev = list(range(lb + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i]
+        for j, cb in enumerate(b, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))
+        prev = cur
+    return prev[lb]
+
+
+def _suggest_command(bad: str):
+    """Closest known command by edit distance (transpositions cost 1-ish)."""
+    bad = bad.lower().strip("'$#" + chr(34))
+    best, best_d = None, 99
+    for known in KNOWN_COMMANDS:
+        d = _edit_distance(bad, known)
+        # transposition like 'sttus'->'status' sits at distance 2; allow near misses
+        if d < best_d:
+            best, best_d = known, d
+    if best and best != bad and best_d <= max(1, len(bad) // 2):
+        return best
+    return None
+
+
+def _extract_filename(text: str):
+    """Pull 'quoted.sh' / path tokens out of error text for the roast."""
+    import re as _re
+    names = _re.findall(r"['\"]([^'\"\n]+)['\"]", text)
+    for n in names:
+        n = n.strip()
+        if "/" in n or "." in n:
+            return n
+    m = _re.search(r"([\w./-]+\.(?:sh|py|txt|json|md|zip|tar\.gz))", text)
+    return m.group(1) if m else None
+
+
+def _targeted_line(text: str, hard: bool):
+    """Specific roast built from THIS input, or None to fall back to pools."""
+    low = text.lower()
+    cmd = first_command(text)
+    fname = _extract_filename(text)
+    # 1) missing file beats typo logic (bat-style errors name the file)
+    if fname and ("no such file" in low or "os error 2" in low or "not found" in low):
+        if hard:
+            return (f"'{fname}' doesn't exist. It never existed. You invented a "
+                    f"filename by falling asleep on the keyboard, then ran a "
+                    f"syntax-highlighting cat clone against the void and acted "
+                    f"surprised. `ls` exists. Use it.")
+        return (f"'{fname}'? No such file — which, given that name, honestly "
+                f"tracks. Even `bat` looked at that filename and filed for "
+                f"witness protection. Run `ls` and pick one that exists.")
+    # 2) typo suggestion: tokens[1] when first is git/wrapper, else token[0]
+    toks = [w for w in text.strip().split() if w not in ("$", "#")]
+    gitish = False
+    bare = cmd.strip("$#").strip("[]'\"")
+    if toks:
+        t0 = toks[0].strip("$#[]'\"").lower()
+        if t0 in ("git", "gti", "gi"):
+            gitish = True
+            bare = toks[1].strip("$#[]'\"") if len(toks) > 1 else bare
+        elif t0.endswith(":"):
+            bare = toks[1].strip("$#[]'\"") if len(toks) > 1 else bare.rstrip(":")
+        elif bare in ("sttus", "statsu", "stats"):
+            gitish = True
+    suggestion = _suggest_command(bare) if bare and bare != "?" else None
+    if suggestion and bare and suggestion != bare:
+        if hard:
+            return (f"'{bare}'? '{suggestion}' is right there. You typed a "
+                    f"keyboard faceplant and expected the shell to read your mind. "
+                    f"Run `{suggestion}` like someone who owns fingers.")
+        if gitish and bare not in KNOWN_GOOD:
+            if suggestion in ("status",):
+                return (f"'{bare}'? The shell doesn't know that word — `git {suggestion}` "
+                        f"is sitting right there. One transposed letter and your whole "
+                        f"plan fell apart. Isn't that how every great incident starts?")
+            return (f"'{bare}'? Close — shell wanted `git {suggestion}`. "
+                    f"Typing is hard, apparently. Run it again slower.")
+        if not gitish:
+            return (f"'{bare}'? Close. `{suggestion}` is the word you were "
+                    f"reaching for — the shell only accepts exact matches, "
+                    f"not vibes. Type it like you mean it.")
+    if "command not found" in low:
+        who = suggestion or bare or cmd
+        return (f"'{who}' doesn't exist, and honestly neither does the plan "
+                f"behind it. The shell yelled, you yelled back. Fair fight.")
+    if "fatal:" in low:
+        for line in text.splitlines():
+            s = line.strip()
+            if s.lower().startswith("fatal:"):
+                detail = s[6:].strip()
+                verb = "HARD" if hard else "Roast"
+                return (f"{verb} news: git said \"{detail}\". That\'s git "
+                        f"telling you the repo itself wants nothing to do with "
+                        f"this. Listen to git. It has seniority AND receipts.")
+    if "permission denied" in low:
+        return ("Permission denied — the file said no, and frankly so would I. "
+                "That\'s not a bug, that\'s a boundary. Respect it, or chmod "
+                "with your chest.")
+    if "traceback" in low or "exception" in low:
+        err = "an exception"
+        for line in reversed(text.splitlines()):
+            s = line.strip()
+            if s and ":" in s and " " not in s.split(":")[0]:
+                err = s.split(":")[0]
+                break
+        return (f"A wild {err} appeared! Your code\'s only plot twist. "
+                f"The traceback did all the talking — read the bottom line "
+                f"first next time, it\'s shorter than your excuses.")
+    return None
+
+
 def offline_roast(text, hard=False):
     low = text.lower()
     if "empty pipe" in low:
         return ("Empty pipe. Bold move, piping literally nothing to a penguin. "
                 "(Hint: errors go to stderr — use 2>&1 to actually pipe them.)")
+    targeted = _targeted_line(text, hard)
+    if targeted:
+        return targeted
     if hard:
         return random.choice(OFFLINE_HARD)
     cmd = first_command(text)

@@ -82,5 +82,6 @@ make check   # compile + unit tests + pipe behavior (live test skips when offlin
 - [OneShotAITux](https://github.com/Mark44928/OneShotAITux) — one-shot keyless chat (ohaitux)
 - [TuxMorph](https://github.com/Mark44928/TuxMorph) — living ASCII Tux that reacts to your system
 - [SnakTUI](https://github.com/Mark44928/SnakTUI) — neon terminal Snake
+- [KeylessChat](https://github.com/Mark44928/KeylessChat) — free-model browser chat (no login)
 - [M3UonWeb](https://github.com/Mark44928/M3UonWeb) — browser playlist player
 - Full hub: [Mark44928](https://mark44928.github.io/Mark44928/)

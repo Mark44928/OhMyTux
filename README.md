@@ -77,6 +77,7 @@ make check   # compile + unit tests + pipe behavior (live test skips when offlin
 
 ## Related Mark44928 projects
 
+- [OneShotAITux](https://github.com/Mark44928/OneShotAITux) — one-shot keyless chat (ohaitux)
 - [TuxMorph](https://github.com/Mark44928/TuxMorph) — living ASCII Tux that reacts to your system
 - [SnakTUI](https://github.com/Mark44928/SnakTUI) — neon terminal Snake
 - [M3UonWeb](https://github.com/Mark44928/M3UonWeb) — browser playlist player

@@ -49,6 +49,8 @@ MODELS_TIMEOUT = 15
 MAX_INPUT_CHARS = 8000
 MAX_ROAST_CHARS = 1200
 MAX_TOKENS = 2000
+MAX_MODEL_FAILURES = 2  # stop after 2 stalled models, go offline
+ATTEMPT_BUDGET_SEC = 20  # whole gateway attempt (catalog + models); then offline
 
 TUX = r"""
       .--.
@@ -142,7 +144,7 @@ def fetch_free_models(timeout=MODELS_TIMEOUT):
     return [m for m in data.get("data", []) if is_free_model(m)]
 
 
-def ai_roast(text, model_id, timeout=ROAST_TIMEOUT, hard=False):
+def ai_roast(text, model_id, timeout=ROAST_TIMEOUT, hard=False, on_token=None):
     body = {
         "model": model_id,
         "messages": [
@@ -151,6 +153,7 @@ def ai_roast(text, model_id, timeout=ROAST_TIMEOUT, hard=False):
         ],
         "max_tokens": MAX_TOKENS,
         "temperature": 0.9,
+        "stream": on_token is not None,
     }
     headers = {
         "Content-Type": "application/json",
@@ -166,12 +169,36 @@ def ai_roast(text, model_id, timeout=ROAST_TIMEOUT, hard=False):
         method="POST",
     )
     with urllib.request.urlopen(req, timeout=timeout) as resp:
-        data = json.load(resp)
-    msg = data["choices"][0]["message"]
-    content = (msg.get("content") or "").strip()
-    if not content:
-        raise ValueError("empty completion (reasoning-only response)")
-    return " ".join(content.split())[:MAX_ROAST_CHARS]
+        if on_token is None:
+            data = json.load(resp)
+            msg = data["choices"][0]["message"]
+            content = (msg.get("content") or "").strip()
+            if not content:
+                raise ValueError("empty completion (reasoning-only response)")
+            return " ".join(content.split())[:MAX_ROAST_CHARS]
+        # streaming: SSE chunks -> tokens land in ~1s instead of 10-40s
+        answer = ""
+        for raw in resp:
+            line = raw.decode("utf-8", "ignore").strip()
+            if not line.startswith("data:"):
+                continue
+            payload = line[5:].strip()
+            if payload == "[DONE]":
+                break
+            try:
+                chunk = json.loads(payload)
+            except Exception:
+                continue
+            choices = chunk.get("choices") or []
+            if not choices:
+                continue
+            content = (choices[0].get("delta") or {}).get("content") or ""
+            if content:
+                answer += content
+                on_token(content)
+        if not answer.strip():
+            raise ValueError("empty stream (reasoning-only?)")
+        return " ".join(answer.split())[:MAX_ROAST_CHARS]
 
 
 def first_command(text):
@@ -229,15 +256,17 @@ def offline_roast(text, hard=False):
     return random.choice(OFFLINE_ANY)
 
 
-def roast(text, offline=False, pinned=None, hard=False):
+def roast(text, offline=False, pinned=None, hard=False, on_token=None):
     """Return (roast, model_id_or_None). Never raises.
 
     Tries the pinned/auto-picked free model first, then falls through
     the remaining free models until one answers with real content.
     """
     if not offline:
+        import time as _time
+        deadline = _time.monotonic() + ATTEMPT_BUDGET_SEC
         try:
-            models = fetch_free_models()
+            models = fetch_free_models(timeout=max(3, int(deadline - _time.monotonic())))
         except Exception:
             models = []
         candidates = []
@@ -249,11 +278,19 @@ def roast(text, offline=False, pinned=None, hard=False):
         for m in models:
             if m["id"] not in candidates:
                 candidates.append(m["id"])
+        failures = 0
         for model_id in candidates:
+            remaining = deadline - _time.monotonic()
+            if remaining <= 1:
+                break  # budget spent: offline roast beats another stalled model
             try:
-                return ai_roast(text, model_id, hard=hard), model_id
+                return ai_roast(text, model_id, hard=hard, on_token=on_token,
+                                timeout=max(3, int(remaining))), model_id
             except Exception:
-                continue  # try next free model; offline is the last resort
+                failures += 1
+                if failures >= MAX_MODEL_FAILURES:
+                    break
+                continue
     return offline_roast(text, hard=hard), None
 
 
@@ -340,9 +377,15 @@ def boxed_tux(answer, model_id, hard=False, width=None):
     return "\n".join(lines)
 
 def roast_with_thinking(text, offline, pinned, color, out, hard=False):
-    """Roast; on a tty show one `thinking…` line, always cleared after."""
+    """Roast; on a tty show one `thinking…` line, always cleared after.
+
+    Streams tokens into a buffer while thinking shows (first words in
+    ~1s); the boxed roast still prints once, complete, afterwards.
+    Non-tty also streams (buffered) — plain waits were 10-40s.
+    """
     if not (color and out.isatty()):
-        return roast(text, offline=offline, pinned=pinned, hard=hard)
+        return roast(text, offline=offline, pinned=pinned, hard=hard,
+                     on_token=lambda _tok: None)
     stop = threading.Event()
 
     def think():
@@ -353,10 +396,13 @@ def roast_with_thinking(text, offline, pinned, color, out, hard=False):
             out.flush()
             stop.wait(0.4)
 
+    def emit(_tok):
+        pass  # buffered by ai_roast; box prints once when done
+
     t = threading.Thread(target=think, daemon=True)
     t.start()
     try:
-        return roast(text, offline=offline, pinned=pinned, hard=hard)
+        return roast(text, offline=offline, pinned=pinned, hard=hard, on_token=emit)
     finally:
         stop.set()
         t.join(timeout=1)

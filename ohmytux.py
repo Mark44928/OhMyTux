@@ -37,6 +37,8 @@ import random
 import shlex
 import subprocess
 import sys
+import threading
+import time
 import urllib.error
 import urllib.request
 
@@ -272,6 +274,31 @@ def cowsay_tux(line, width=72):
     return proc.stdout.rstrip("\n")
 
 
+def roast_with_thinking(text, offline, pinned, color, out):
+    """Roast; on a tty show one `thinking…` line, always cleared after."""
+    if not (color and out.isatty()):
+        return roast(text, offline=offline, pinned=pinned)
+    stop = threading.Event()
+
+    def think():
+        n = 0
+        while not stop.is_set():
+            n += 1
+            out.write(f"\rthinking{'.' * (n % 4)}\033[K")
+            out.flush()
+            stop.wait(0.4)
+
+    t = threading.Thread(target=think, daemon=True)
+    t.start()
+    try:
+        return roast(text, offline=offline, pinned=pinned)
+    finally:
+        stop.set()
+        t.join(timeout=1)
+        out.write("\r\033[K")
+        out.flush()
+
+
 def show_roast(line, model_id, color):
     """Print the roast once: cowsay bubble when available."""
     bubble = cowsay_tux(line)
@@ -343,12 +370,12 @@ def main(argv=None):
         # pipe itself; only a bare terminal run shows help.
         empty = "(empty pipe — the command before | ohmytux printed nothing to stdout; its errors went to stderr, which pipes don't carry. Try: cat missing.sh 2>&1 | ohmytux)"
         pinned = args.model or os.environ.get("OHMYTUX_MODEL") or None
-        line, model_id = roast(empty, offline=args.offline, pinned=pinned)
+        line, model_id = roast_with_thinking(empty, offline=args.offline, pinned=pinned, color=color, out=sys.stdout)
         show_roast(line, model_id, color)
         return 0
 
     pinned = args.model or os.environ.get("OHMYTUX_MODEL") or None
-    line, model_id = roast(text, offline=args.offline, pinned=pinned)
+    line, model_id = roast_with_thinking(text, offline=args.offline, pinned=pinned, color=color, out=sys.stdout)
     show_roast(line, model_id, color)
     return capture_rc
 

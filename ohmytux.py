@@ -35,11 +35,8 @@ import json
 import os
 import random
 import shlex
-import shutil
 import subprocess
 import sys
-import threading
-import time
 import urllib.error
 import urllib.request
 
@@ -62,46 +59,6 @@ TUX = r"""
 
 # Prefer the system cowsay Tux; fall back to the ASCII above when absent.
 # (shortcut: needs `cowsay` on PATH for the bubble, embedded art otherwise)
-
-# Face Tux wears while roasting (color mode only; plain text unchanged).
-TUX_ROASTING = [
-    r"""
-   .--.
-  |o_O |
-  |:_/ |
- //  ▄  \
-(|     )
-/'\_   _/`\
-\___)=(___/
-""",
-    r"""
-   .--.
-  |O_o |
-  |:_/ |
- //   \ \
-(|     )
-/'\_   _/`\
-\___)=(___/
-""",
-    r"""
-   .--.
-  |>_< |
-  |:_/ |
- //   \ \
-(|     )
-/'\_   _/`\
-\___)=(___/
-""",
-    r"""
-   .--.
-  |o_o |
-  |:_/ |
- //  ▄  \
-(|     )
-/'\_   _/`\
-\___)=(___/
-""",
-]
 
 # Offline roasts: generic lines + targeted lines for common fat fingers.
 OFFLINE_GENERIC = [
@@ -316,65 +273,15 @@ def cowsay_tux(line, width=72):
 
 
 def show_roast(line, model_id, color):
-    """Print roast: cowsay Tux bubble when available, framed in color."""
+    """Print the roast once: cowsay bubble when available."""
     bubble = cowsay_tux(line)
-    if not color:
-        if bubble is not None:
-            print(bubble)
-        else:
-            print(TUX.rstrip())
-            print(f"Tux: {line}")
-        if model_id:
-            print(f"(roasted by {model_id} via Kilo free gateway)")
-        else:
-            print("(offline roast — gateway unreachable or --offline)")
-        return
-    bold = "\033[1m"
-    green = "\033[32m"
-    dim = "\033[2m"
-    reset = "\033[0m"
-    sep = "─" * shutil.get_terminal_size((80, 24)).columns
-    print(f"{bold}{green}{sep}{reset}")
     if bubble is not None:
         print(bubble)
     else:
         print(TUX.rstrip())
-        print(f"{bold}Tux:{reset} {line}")
-    if model_id:
-        print(f"{dim}(roasted by {model_id} via Kilo free gateway){reset}")
-    else:
-        print(f"{dim}(offline roast — gateway unreachable or --offline){reset}")
-    print(f"{bold}{green}{sep}{reset}")
-    print()
-
-
-def roast_with_thinking(text, offline, pinned, color, out):
-    """Roast with a live thinking face (color + tty only, else silent)."""
-    if not (color and out.isatty()):
-        return roast(text, offline=offline, pinned=pinned)
-    red = "\033[31m"
-    reset = "\033[0m"
-    stop = threading.Event()
-
-    def think():
-        i = 0
-        while not stop.is_set():
-            face = TUX_ROASTING[i % len(TUX_ROASTING)]
-            out.write(f"\033[2K\r{red}{face.strip()}{reset}\r")
-            out.write(f"thinking…{' ' * (i % 3 + 1)}")
-            out.flush()
-            i += 1
-            stop.wait(0.4)
-
-    t = threading.Thread(target=think, daemon=True)
-    t.start()
-    try:
-        return roast(text, offline=offline, pinned=pinned)
-    finally:
-        stop.set()
-        t.join(timeout=1)
-        out.write("\033[2K\r")
-        out.flush()
+        print(f"{'\033[1m' if color else ''}Tux:{'\033[0m' if color else ''} {line}")
+    note = f"(roasted by {model_id} via Kilo free gateway)" if model_id else "(offline roast — gateway unreachable or --offline)"
+    print(f"{'\033[2m' if color else ''}{note}{'\033[0m' if color else ''}")
 
 
 def main(argv=None):
@@ -436,12 +343,12 @@ def main(argv=None):
         # pipe itself; only a bare terminal run shows help.
         empty = "(empty pipe — the command before | ohmytux printed nothing to stdout; its errors went to stderr, which pipes don't carry. Try: cat missing.sh 2>&1 | ohmytux)"
         pinned = args.model or os.environ.get("OHMYTUX_MODEL") or None
-        line, model_id = roast_with_thinking(empty, offline=args.offline, pinned=pinned, color=color, out=sys.stdout)
+        line, model_id = roast(empty, offline=args.offline, pinned=pinned)
         show_roast(line, model_id, color)
         return 0
 
     pinned = args.model or os.environ.get("OHMYTUX_MODEL") or None
-    line, model_id = roast_with_thinking(text, offline=args.offline, pinned=pinned, color=color, out=sys.stdout)
+    line, model_id = roast(text, offline=args.offline, pinned=pinned)
     show_roast(line, model_id, color)
     return capture_rc
 

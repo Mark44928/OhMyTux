@@ -305,18 +305,29 @@ def wrap_text(text, width):
     return lines
 
 
+def display_width(s):
+    """Terminal cell width: 🔥/wide chars = 2, combining/ZWJ = 0."""
+    import unicodedata as _ud
+    w = 0
+    for ch in str(s):
+        if _ud.combining(ch) or ch == "\u200d":
+            continue
+        w += 2 if _ud.east_asian_width(ch) in ("W", "F") else 1
+    return w
+
+
 def boxed_tux(answer, model_id, hard=False, width=None):
     """Rounded box, ` Tux ` label on top-left border, roast inside,
     Tux figure below. Hard mode labels the corner 🔥 (plain: Tux).
     Width fits the terminal (max 72 cols); paragraphs preserved."""
     if width is None:
         width = min(72, max(40, shutil.get_terminal_size((64, 24)).columns - 2))
-    inner = max(20, width - 4)
+    inner = max(20, width - 2)
     title = " 🔥 Tux " if hard else " Tux "
     note = f"(roasted by {model_id} via Kilo free gateway)" if model_id else "(offline roast — gateway unreachable or --offline)"
     if hard:
         note += " · HARD ROAST"
-    top_inner = max(0, width - len(title))
+    top_inner = max(0, width - display_width(title))
     lines = [f"╭{title}{'─' * top_inner}╮"]
     for para in str(answer).split("\n"):
         for chunk in wrap_text(para, inner):

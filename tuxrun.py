@@ -10,7 +10,6 @@ Exit code is your command's, not Tux's — scripts keep working.
 
 Extra flags after the command go to the command. Flags before it are
 tuxrun's own:
-    tuxrun --offline git sttus
     tuxrun --no-color ls -la
 """
 
@@ -22,14 +21,10 @@ import os
 
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
-    offline = False
     no_color = False
     i = 0
     while i < len(argv):
-        if argv[i] == "--offline":
-            offline = True
-            i += 1
-        elif argv[i] == "--no-color":
+        if argv[i] == "--no-color":
             no_color = True
             i += 1
         elif argv[i] in ("-h", "--help"):
@@ -39,7 +34,7 @@ def main(argv=None):
             break
     cmd = argv[i:]
     if not cmd:
-        print("Usage: tuxrun [--offline] [--no-color] <command...>", file=sys.stderr)
+        print("Usage: tuxrun [--no-color] <command...>", file=sys.stderr)
         print("Example: tuxrun git sttus", file=sys.stderr)
         return 2
 
@@ -62,8 +57,6 @@ def main(argv=None):
         # installed layout: ohmytux sits next to tuxrun in $PREFIX/bin
         ohmytux = os.path.join(here, "ohmytux")
     roast_args = [sys.executable, ohmytux]
-    if offline:
-        roast_args.append("--offline")
     if no_color:
         roast_args.append("--no-color")
     subprocess.run(roast_args, input=payload, text=True)

@@ -21,7 +21,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Check
         run: make check
-      - name: Smoke (offline pipe)
-        run: echo "git sttus" | python3 ohmytux.py --offline
+      - name: Smoke (live pipe)
+        run: echo "git sttus" | python3 ohmytux.py
       - name: Smoke (tuxrun)
-        run: python3 tuxrun.py --offline echo ok
+        run: python3 tuxrun.py echo ok

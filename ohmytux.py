@@ -7,8 +7,8 @@
 
  Reads stdin (only when piped), then asks a keyless Kilo gateway free
  model for a short roast. No API key, no pip installs — stdlib only.
- Any gateway failure falls back to built-in offline roasts, so Tux
- never leaves you hanging.
+ If the gateway cannot be reached, Tux says so plainly and exits 1;
+ there is no fake offline roast.
 
  With --capture, ohmytux runs a command itself and roasts "$ cmd" +
  output together — same payload as tuxrun, no second binary needed:
@@ -19,7 +19,6 @@
     ohmytux CMD...          run CMD, show output, roast command + output
     ohmytux                 man page / help (when stdin is a terminal)
     ohmytux --capture CMD   same as bare CMD
-    ohmytux --offline       force offline roasts (no network)
     ohmytux --model ID      use this free model id instead of auto-pick
     ohmytux --list-models   list free models the gateway offers
     ohmytux --no-color      plain output
@@ -33,7 +32,6 @@
 import argparse
 import json
 import os
-import random
 import shutil
 import shlex
 import subprocess
@@ -49,8 +47,8 @@ MODELS_TIMEOUT = 15
 MAX_INPUT_CHARS = 8000
 MAX_ROAST_CHARS = 1200
 MAX_TOKENS = 2000
-MAX_MODEL_FAILURES = 2  # stop after 2 stalled models, go offline
-ATTEMPT_BUDGET_SEC = 20  # whole gateway attempt (catalog + models); then offline
+MAX_MODEL_FAILURES = 2  # stop after 2 stalled models and report the failure
+ATTEMPT_BUDGET_SEC = 20  # whole gateway attempt (catalog + models); then report failure
 
 TUX = r"""
       .--.
@@ -63,29 +61,6 @@ TUX = r"""
 """
 
 # Roast renders in the boxed panel below (drawn in-process, no cowsay dep).
-
-# Offline roasts: generic lines + targeted lines for common fat fingers.
-OFFLINE_GENERIC = [
-    "I read all of that. Twice. It inspired me to do nothing.",
-    "Bold. Wrong, but bold. I respect the confidence.",
-    "That's not an error message, that's a cry for help. I've seen it all now.",
-    "Somewhere, a kernel just facepalmed.",
-    "I've booted in 0.4 seconds and still did better than that.",
-    "My beak is tired just looking at that output.",
-    "Even my penguin cousins in Antarctica think that's cold.",
-]
-
-OFFLINE_TYPO = [
-    "'{cmd}'? The shell doesn't speak that dialect. Type slower, penguin brain.",
-    "Did you mean to type that, or did your fingers unionize mid-command?",
-    "'{cmd}' isn't a command. I checked. Twice. With my flippers.",
-]
-
-OFFLINE_NOT_FOUND = [
-    "Command not found. Neither was your plan, apparently.",
-    "'{cmd}' doesn't exist. Neither does my patience, apparently.",
-    "You yelled at the shell and the shell yelled back. Fair.",
-]
 
 SYSTEM_PROMPT = (
     "You are Tux, the Linux penguin. The user ran a shell command and piped "
@@ -201,287 +176,50 @@ def ai_roast(text, model_id, timeout=ROAST_TIMEOUT, hard=False, on_token=None):
         return " ".join(answer.split())[:MAX_ROAST_CHARS]
 
 
-def first_command(text):
-    for line in text.splitlines():
-        line = line.strip().lstrip("$# ").strip()
-        if line:
-            parts = line.split()
-            return parts[0] if parts else "?"
-    return "?"
+class GatewayUnavailable(Exception):
+    pass
 
 
-OFFLINE_ANY = [
-    "I read all of that. It moved me to tears. Of laughter. At you.",
-    "You piped THAT to a penguin? I have standards. Low ones. Still not met.",
-    "Whatever that was, it needed an adult. Preferably not you.",
-    "Bold of you to assume I'd read all that and stay polite.",
-    "I've seen better output from `cat /dev/null`. And I have.",
-]
-
-OFFLINE_FILE = [
-    "File not found, brain also not found? '{cmd}' exists only in your dreams.",
-    "'{cmd}'? No such file. No such luck either.",
-]
-
-OFFLINE_HARD = [
-    "Oh, beautiful. A masterclass in how NOT to use a terminal. I've seen better from a goldfish with a keyboard.",
-    "I have reviewed your output. I have reviewed my life choices that led me here. Both disappoint me.",
-    "That wasn't a command, that was a cry for help typed at terminal velocity.",
-    "Somewhere, a kernel just filed a restraining order against your shell history.",
-    "Your fingers held a meeting, voted unanimously, and still produced this.",
-    "I've booted in 0.4 seconds and spent every one of them being smarter than this.",
-]
-
-KNOWN_GOOD = {"status", "add", "commit", "push", "pull", "log", "diff", "clone", "branch", "checkout", "merge", "stash", "ls", "cat", "cd"}
-KNOWN_COMMANDS = {    "status",
-    "stats",
-    "commit",
-    "push",
-    "pull",
-    "checkout",
-    "branch",
-    "log",
-    "lg",
-    "diff",
-    "dfif",
-    "add",
-    "ad",
-    "clone",
-    "merge",
-    "stash",
-    "ls",
-    "sl",
-    "ll",
-    "cd",
-    "pwd",
-    "cat",
-    "ct",
-    "echo",
-    "grep",
-    "find",
-    "cp",
-    "mv",
-    "rm",
-    "mkdir",
-    "touch",
-    "chmod",
-    "curl",
-    "wget",
-    "python",
-    "pip",
-    "pip3",
-    "make",
-    "git",
-    "gi",
-    "npm",
-    "node",
-    "ssh",
-    "scp",
-    "tar",
-    "tar",
-    "zip",
-    "unzip",
-    "ps",
-    "top",
-    "htop",
-    "kill",
-    "kll",
-    "sudo",
-    "apt",
-    "apt-get",
-    "pkg",
-    "brew",
-    "docker",
-    "kubectl",
-    "vim",
-    "vi",
-    "nano",
-    "code",
-    "cod",
-
-}
-
-def _edit_distance(a: str, b: str) -> int:
-    if a == b:
-        return 0
-    la, lb = len(a), len(b)
-    if not la:
-        return lb
-    if not lb:
-        return la
-    prev = list(range(lb + 1))
-    for i, ca in enumerate(a, 1):
-        cur = [i]
-        for j, cb in enumerate(b, 1):
-            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))
-        prev = cur
-    return prev[lb]
-
-
-def _suggest_command(bad: str):
-    """Closest known command by edit distance (transpositions cost 1-ish)."""
-    bad = bad.lower().strip("'$#" + chr(34))
-    best, best_d = None, 99
-    for known in KNOWN_COMMANDS:
-        d = _edit_distance(bad, known)
-        # transposition like 'sttus'->'status' sits at distance 2; allow near misses
-        if d < best_d:
-            best, best_d = known, d
-    if best and best != bad and best_d <= max(1, len(bad) // 2):
-        return best
-    return None
-
-
-def _extract_filename(text: str):
-    """Pull 'quoted.sh' / path tokens out of error text for the roast."""
-    import re as _re
-    names = _re.findall(r"['\"]([^'\"\n]+)['\"]", text)
-    for n in names:
-        n = n.strip()
-        if "/" in n or "." in n:
-            return n
-    m = _re.search(r"([\w./-]+\.(?:sh|py|txt|json|md|zip|tar\.gz))", text)
-    return m.group(1) if m else None
-
-
-def _targeted_line(text: str, hard: bool):
-    """Specific roast built from THIS input, or None to fall back to pools."""
-    low = text.lower()
-    cmd = first_command(text)
-    fname = _extract_filename(text)
-    # 1) missing file beats typo logic (bat-style errors name the file)
-    if fname and ("no such file" in low or "os error 2" in low or "not found" in low):
-        if hard:
-            return (f"'{fname}' doesn't exist. It never existed. You invented a "
-                    f"filename by falling asleep on the keyboard, then ran a "
-                    f"syntax-highlighting cat clone against the void and acted "
-                    f"surprised. `ls` exists. Use it.")
-        return (f"'{fname}'? No such file — which, given that name, honestly "
-                f"tracks. Even `bat` looked at that filename and filed for "
-                f"witness protection. Run `ls` and pick one that exists.")
-    # 2) typo suggestion: tokens[1] when first is git/wrapper, else token[0]
-    toks = [w for w in text.strip().split() if w not in ("$", "#")]
-    gitish = False
-    bare = cmd.strip("$#").strip("[]'\"")
-    if toks:
-        t0 = toks[0].strip("$#[]'\"").lower()
-        if t0 in ("git", "gti", "gi"):
-            gitish = True
-            bare = toks[1].strip("$#[]'\"") if len(toks) > 1 else bare
-        elif t0.endswith(":"):
-            bare = toks[1].strip("$#[]'\"") if len(toks) > 1 else bare.rstrip(":")
-        elif bare in ("sttus", "statsu", "stats"):
-            gitish = True
-    suggestion = _suggest_command(bare) if bare and bare != "?" else None
-    if suggestion and bare and suggestion != bare:
-        if hard:
-            return (f"'{bare}'? '{suggestion}' is right there. You typed a "
-                    f"keyboard faceplant and expected the shell to read your mind. "
-                    f"Run `{suggestion}` like someone who owns fingers.")
-        if gitish and bare not in KNOWN_GOOD:
-            if suggestion in ("status",):
-                return (f"'{bare}'? The shell doesn't know that word — `git {suggestion}` "
-                        f"is sitting right there. One transposed letter and your whole "
-                        f"plan fell apart. Isn't that how every great incident starts?")
-            return (f"'{bare}'? Close — shell wanted `git {suggestion}`. "
-                    f"Typing is hard, apparently. Run it again slower.")
-        if not gitish:
-            return (f"'{bare}'? Close. `{suggestion}` is the word you were "
-                    f"reaching for — the shell only accepts exact matches, "
-                    f"not vibes. Type it like you mean it.")
-    if "command not found" in low:
-        who = suggestion or bare or cmd
-        return (f"'{who}' doesn't exist, and honestly neither does the plan "
-                f"behind it. The shell yelled, you yelled back. Fair fight.")
-    if "fatal:" in low:
-        for line in text.splitlines():
-            s = line.strip()
-            if s.lower().startswith("fatal:"):
-                detail = s[6:].strip()
-                verb = "HARD" if hard else "Roast"
-                return (f"{verb} news: git said \"{detail}\". That\'s git "
-                        f"telling you the repo itself wants nothing to do with "
-                        f"this. Listen to git. It has seniority AND receipts.")
-    if "permission denied" in low:
-        return ("Permission denied — the file said no, and frankly so would I. "
-                "That\'s not a bug, that\'s a boundary. Respect it, or chmod "
-                "with your chest.")
-    if "traceback" in low or "exception" in low:
-        err = "an exception"
-        for line in reversed(text.splitlines()):
-            s = line.strip()
-            if s and ":" in s and " " not in s.split(":")[0]:
-                err = s.split(":")[0]
-                break
-        return (f"A wild {err} appeared! Your code\'s only plot twist. "
-                f"The traceback did all the talking — read the bottom line "
-                f"first next time, it\'s shorter than your excuses.")
-    return None
-
-
-def offline_roast(text, hard=False):
-    low = text.lower()
-    if "empty pipe" in low:
-        return ("Empty pipe. Bold move, piping literally nothing to a penguin. "
-                "(Hint: errors go to stderr — use 2>&1 to actually pipe them.)")
-    targeted = _targeted_line(text, hard)
-    if targeted:
-        return targeted
-    if hard:
-        return random.choice(OFFLINE_HARD)
-    cmd = first_command(text)
-    # file-ish errors first: "No such file", ".sh': No such", "os error 2"
-    if ("no such file" in low or "os error 2" in low
-            or "no such file or directory" in low):
-        return random.choice(OFFLINE_FILE).format(cmd=cmd)
-    if "command not found" in low or "not found" in low or "no such" in low:
-        return random.choice(OFFLINE_NOT_FOUND).format(cmd=cmd)
-    if "error" in low or "fatal" in low or "exception" in low or "traceback" in low:
-        return random.choice(OFFLINE_GENERIC)
-    # short single-token input looks like a typo'd command
-    stripped = text.strip()
-    if stripped and len(stripped.splitlines()) <= 2 and " " not in stripped.split()[0]:
-        return random.choice(OFFLINE_TYPO).format(cmd=cmd)
-    # anything else — valid output, prose, nonsense: roast it anyway
-    return random.choice(OFFLINE_ANY)
-
-
-def roast(text, offline=False, pinned=None, hard=False, on_token=None):
-    """Return (roast, model_id_or_None). Never raises.
+def roast(text, pinned=None, hard=False, on_token=None):
+    """Return (roast, model_id). Raises GatewayUnavailable on failure.
 
     Tries the pinned/auto-picked free model first, then falls through
     the remaining free models until one answers with real content.
+    No canned fallback: if every candidate fails, the caller reports it.
     """
-    if not offline:
-        import time as _time
-        deadline = _time.monotonic() + ATTEMPT_BUDGET_SEC
+    import time as _time
+    deadline = _time.monotonic() + ATTEMPT_BUDGET_SEC
+    try:
+        models = fetch_free_models(timeout=max(3, int(deadline - _time.monotonic())))
+    except Exception as exc:
+        raise GatewayUnavailable(f"could not list free models from the gateway: {exc}") from exc
+    candidates = []
+    if pinned:
+        candidates.append(pinned)
+    first = pick_free_model(models) if models else None
+    if first and first not in candidates:
+        candidates.append(first)
+    for m in models:
+        if m["id"] not in candidates:
+            candidates.append(m["id"])
+    failures = 0
+    last_error = None
+    for model_id in candidates:
+        remaining = deadline - _time.monotonic()
+        if remaining <= 1:
+            break  # attempt budget spent
         try:
-            models = fetch_free_models(timeout=max(3, int(deadline - _time.monotonic())))
-        except Exception:
-            models = []
-        candidates = []
-        if pinned:
-            candidates.append(pinned)
-        first = pick_free_model(models) if models else None
-        if first and first not in candidates:
-            candidates.append(first)
-        for m in models:
-            if m["id"] not in candidates:
-                candidates.append(m["id"])
-        failures = 0
-        for model_id in candidates:
-            remaining = deadline - _time.monotonic()
-            if remaining <= 1:
-                break  # budget spent: offline roast beats another stalled model
-            try:
-                return ai_roast(text, model_id, hard=hard, on_token=on_token,
-                                timeout=max(3, int(remaining))), model_id
-            except Exception:
-                failures += 1
-                if failures >= MAX_MODEL_FAILURES:
-                    break
-                continue
-    return offline_roast(text, hard=hard), None
+            return ai_roast(text, model_id, hard=hard, on_token=on_token,
+                            timeout=max(3, int(remaining))), model_id
+        except Exception as exc:
+            last_error = exc
+            failures += 1
+            if failures >= MAX_MODEL_FAILURES:
+                break
+            continue
+    if not candidates:
+        raise GatewayUnavailable("no free models returned by the gateway")
+    raise GatewayUnavailable(f"every free model failed (last: {last_error})")
 
 
 HELP = """OhMyTux — pipe anything to Tux, get roasted.
@@ -500,7 +238,6 @@ Or pipe text/output yourself (stdout only; errors need 2>&1):
 Options:
     --capture CMD    run CMD, show its output, roast "$ CMD" + output
     --hard-roast     roast MUCH harder; whole Tux goes bold red
-    --offline        offline roasts only (no network)
     --model ID       pin a model id (default: auto-pick free; see --list-models)
     --list-models    list free models from the Kilo gateway
     --no-color       plain output (also honors NO_COLOR)
@@ -552,7 +289,7 @@ def boxed_tux(answer, model_id, hard=False, width=None):
         width = min(72, max(40, shutil.get_terminal_size((64, 24)).columns - 2))
     inner = max(20, width - 2)
     title = " 🔥 Tux " if hard else " Tux "
-    note = f"(roasted by {model_id} via Kilo free gateway)" if model_id else "(offline roast — gateway unreachable or --offline)"
+    note = f"(roasted by {model_id} via Kilo free gateway)"
     if hard:
         note += " · HARD ROAST"
     top_inner = max(0, width - display_width(title))
@@ -566,7 +303,7 @@ def boxed_tux(answer, model_id, hard=False, width=None):
     lines.append(note)
     return "\n".join(lines)
 
-def roast_with_thinking(text, offline, pinned, color, out, hard=False):
+def roast_with_thinking(text, pinned, color, out, hard=False):
     """Roast; on a tty show one `thinking…` line, always cleared after.
 
     Streams tokens into a buffer while thinking shows (first words in
@@ -574,7 +311,7 @@ def roast_with_thinking(text, offline, pinned, color, out, hard=False):
     Non-tty also streams (buffered) — plain waits were 10-40s.
     """
     if not (color and out.isatty()):
-        return roast(text, offline=offline, pinned=pinned, hard=hard,
+        return roast(text, pinned=pinned, hard=hard,
                      on_token=lambda _tok: None)
     stop = threading.Event()
 
@@ -592,7 +329,7 @@ def roast_with_thinking(text, offline, pinned, color, out, hard=False):
     t = threading.Thread(target=think, daemon=True)
     t.start()
     try:
-        return roast(text, offline=offline, pinned=pinned, hard=hard, on_token=emit)
+        return roast(text, pinned=pinned, hard=hard, on_token=emit)
     finally:
         stop.set()
         t.join(timeout=1)
@@ -619,7 +356,6 @@ def show_roast(line, model_id, color, hard=False):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(add_help=True, description="OhMyTux roasts piped commands.")
-    ap.add_argument("--offline", action="store_true", help="offline roasts only")
     ap.add_argument("--hard-roast", action="store_true", help="roast MUCH harder (whole Tux bold red in color mode)")
     ap.add_argument("--model", default=None, help="pin a free model id")
     ap.add_argument("--list-models", action="store_true", help="list free gateway models")
@@ -677,12 +413,21 @@ def main(argv=None):
         # pipe itself; only a bare terminal run shows help.
         empty = "(empty pipe — the command before | ohmytux printed nothing to stdout; its errors went to stderr, which pipes don't carry. Try: cat missing.sh 2>&1 | ohmytux)"
         pinned = args.model or os.environ.get("OHMYTUX_MODEL") or None
-        line, model_id = roast_with_thinking(empty, offline=args.offline, pinned=pinned, color=color, out=sys.stdout, hard=args.hard_roast)
+        pinned = args.model or os.environ.get("OHMYTUX_MODEL") or None
+        try:
+            line, model_id = roast_with_thinking(empty, pinned=pinned, color=color, out=sys.stdout, hard=args.hard_roast)
+        except GatewayUnavailable as exc:
+            print(f"Tux couldn't get a roast — {exc}. Check your network and try again.", file=sys.stderr)
+            return 1
         show_roast(line, model_id, color, hard=args.hard_roast)
         return 0
 
     pinned = args.model or os.environ.get("OHMYTUX_MODEL") or None
-    line, model_id = roast_with_thinking(text, offline=args.offline, pinned=pinned, color=color, out=sys.stdout, hard=args.hard_roast)
+    try:
+        line, model_id = roast_with_thinking(text, pinned=pinned, color=color, out=sys.stdout, hard=args.hard_roast)
+    except GatewayUnavailable as exc:
+        print(f"Tux couldn't get a roast — {exc}. Check your network and try again.", file=sys.stderr)
+        return capture_rc if capture_rc else 1
     show_roast(line, model_id, color, hard=args.hard_roast)
     return capture_rc
 

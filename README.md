@@ -30,8 +30,9 @@ No API key. No `pip install`. Python standard library only. Works on Termux and 
 1. Easiest: `ohmytux <your command>` — runs it, shows the output, then roasts command+output together. Or pipe *anything* in yourself: `something | ohmytux` (stdin must be a pipe; a bare `ohmytux` on a terminal just shows help).
 2. OhMyTux asks the [Kilo AI Gateway](https://kilo.ai/docs/gateway) for its free models (`GET /api/v1/models`, no auth) and auto-picks one — models tagged `:free` (anonymous access, 200 req/hour/IP). A preferred model wins; otherwise the first free one. Failures fall through to the next free model.
 3. It sends your input to that model's chat completion with a “you are Tux, roast them” prompt.
-4. **Offline fallback:** if the gateway is unreachable, rate-limited, or you pass `--offline`, Tux roasts from built-in lines instead. Tux never leaves you hanging.
-5. **Hard mode (`--hard-roast`):** unleashed prompt (merciless, still no profanity) + harder offline lines; the whole boxed Tux — border, label, figure — renders bold red in color mode.
+4. **Hard mode (`--hard-roast`):** unleashed prompt (merciless, still no profanity); the whole boxed Tux — border, label, figure — renders bold red in color mode.
+
+If the gateway cannot be reached, Tux says so plainly and exits 1; there is no fake offline roast.
 
 ## Quick start
 
@@ -39,7 +40,6 @@ No API key. No `pip install`. Python standard library only. Works on Termux and 
 python3 ohmytux.py git sttus       # run + roast command and output
 python3 ohmytux.py --help          # (or run it bare on a terminal)
 echo "git sttus" | python3 ohmytux.py
-echo "git sttus" | python3 ohmytux.py --offline
 python3 ohmytux.py --list-models   # see what free models are on offer
 make install                       # -> $PREFIX/bin/{ohmytux,tuxrun} (Termux default)
 ```
@@ -69,12 +69,12 @@ JSON, HTTP, pipes and subprocess glue are all stdlib one-liners in Python. C wou
 
 ## Privacy
 
-Your piped input is sent to the gateway model you (or auto-pick) chose. Don't pipe secrets, tokens, or private logs. `--offline` sends nothing anywhere.
+Your piped input is sent to the gateway model you (or auto-pick) chose. Don't pipe secrets, tokens, or private logs.
 
 ## Tests
 
 ```bash
-make check   # compile + unit tests + pipe behavior (live test skips when offline)
+make check   # compile + unit tests + pipe behavior (live test skips when the gateway is unreachable)
 ```
 
 ## Related Mark44928 projects

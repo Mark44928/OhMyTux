@@ -1,11 +1,11 @@
 # Security policy
 
 <!-- Project: Mark44928/OhMyTux -->
-OhMyTux sends whatever you pipe into it to a Kilo gateway free model (chosen by auto-pick) unless you pass `--offline`. It stores nothing locally and needs no credentials; `KILO_API_KEY` is optional and only sent to the gateway over HTTPS.
+OhMyTux sends whatever you pipe into it to a Kilo gateway free model (chosen by auto-pick). It stores nothing locally and needs no credentials; `KILO_API_KEY` is optional and only sent to the gateway over HTTPS.
 
 Privacy notes:
-- Do not pipe secrets, tokens, private logs, or personal data unless you use `--offline`.
-- Anonymous free-model requests are rate-limited by IP (200/hour) and may be logged by upstream providers that train on prompts. Prefer `--offline` for anything sensitive.
+- Do not pipe secrets, tokens, private logs, or personal data. If the gateway is unreachable, the roast is skipped and Tux says so.
+- Anonymous free-model requests are rate-limited by IP (200/hour) and may be logged by upstream providers that train on prompts.
 
 To report a vulnerability (e.g., unsafe shell invocation in `tuxrun`, credential leakage, prompt handling that could exfiltrate piped secrets):
 

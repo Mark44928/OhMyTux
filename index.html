@@ -4,19 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>OhMyTux — pipe anything to Tux, get roasted</title>
-<meta name="description" content="Run a command and get roasted for the command and its output. Python CLI, keyless Kilo free gateway with offline fallback. Stdlib only, zero dependencies.">
+<meta name="description" content="Run a command and get roasted for the command and its output. Python CLI, keyless Kilo free gateway. Stdlib only, zero dependencies.">
 <meta name="author" content="Mark44928">
 <meta name="theme-color" content="#b45309">
 <link rel="canonical" href="https://mark44928.github.io/OhMyTux/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Mark44928">
 <meta property="og:title" content="OhMyTux — pipe anything to Tux, get roasted">
-<meta property="og:description" content="Run a command and get roasted for the command and its output. Python CLI, keyless Kilo free gateway with offline fallback. Stdlib only, zero dependencies.">
+<meta property="og:description" content="Run a command and get roasted for the command and its output. Python CLI, keyless Kilo free gateway. Stdlib only, zero dependencies.">
 <meta property="og:url" content="https://mark44928.github.io/OhMyTux/">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="OhMyTux — pipe anything to Tux, get roasted">
-<meta name="twitter:description" content="Run a command and get roasted for the command and its output. Python CLI, keyless Kilo free gateway with offline fallback. Stdlib only, zero dependencies.">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "OhMyTux", "url": "https://mark44928.github.io/OhMyTux/", "description": "Pipe anything to Tux and get roasted: typos, errors, valid output, prose. Python CLI, keyless Kilo free gateway with offline fallback. Stdlib only, zero dependencies.", "author": {"@type": "Person", "name": "Mark44928", "url": "https://github.com/Mark44928"}, "license": "https://github.com/Mark44928/OhMyTux/blob/main/LICENSE", "programmingLanguage": "Python", "applicationCategory": "UtilitiesApplication", "operatingSystem": "Android, Linux"}</script>
+<meta name="twitter:description" content="Run a command and get roasted for the command and its output. Python CLI, keyless Kilo free gateway. Stdlib only, zero dependencies.">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "OhMyTux", "url": "https://mark44928.github.io/OhMyTux/", "description": "Pipe anything to Tux and get roasted: typos, errors, valid output, prose. Python CLI, keyless Kilo free gateway. Stdlib only, zero dependencies.", "author": {"@type": "Person", "name": "Mark44928", "url": "https://github.com/Mark44928"}, "license": "https://github.com/Mark44928/OhMyTux/blob/main/LICENSE", "programmingLanguage": "Python", "applicationCategory": "UtilitiesApplication", "operatingSystem": "Android, Linux"}</script>
 <style>
 :root{--bg:#f4f1ea;--card:#fffdf9;--fg:#1d1b16;--muted:#6b6558;--accent:#b45309;--line:#e7e1d5}
 *{box-sizing:border-box}
@@ -54,7 +54,7 @@ th{color:var(--fg);font-weight:600}
 /'\_   _/`\
 \___)=(___/</pre>
 
-<p>Pipe anything to Tux and get roasted. <code>ohmytux &lt;command&gt;</code> runs your command, show its output, then hand Tux <strong>both</strong> the command and everything it printed — so Tux roasts the whole situation, not just the text. Typos, errors, valid output, prose, even an empty pipe. Zero dependencies, Python standard library only, keyless Kilo free gateway with offline fallback. Works on Termux and Linux.</p>
+<p>Pipe anything to Tux and get roasted. <code>ohmytux &lt;command&gt;</code> runs your command, show its output, then hand Tux <strong>both</strong> the command and everything it printed — so Tux roasts the whole situation, not just the text. Typos, errors, valid output, prose, even an empty pipe. Zero dependencies, Python standard library only, keyless Kilo free gateway. Works on Termux and Linux.</p>
 
 <p><a href="https://github.com/Mark44928/OhMyTux">Source</a> · <a href="https://github.com/Mark44928/OhMyTux/blob/main/README.md">README</a></p>
 
@@ -66,7 +66,6 @@ ohmytux ls -la
 ohmytux --capture git sttus     # same thing, spelled out
 git sttus 2>&1 | ohmytux        # or pipe it yourself (stdout only)
 ohmytux --hard-roast git sttus   # merciless mode, bold red Tux
-echo "git sttus" | ohmytux --offline
 ohmytux --list-models           # today's free models (keyless)</pre>
 
 <h2>Real output</h2>
@@ -86,7 +85,7 @@ The most similar command is
 Tux: Git is being unusually polite by suggesting "status" instead of just
 rejecting your keyboard smash. Commit to spelling it right before
 you commit any code.</pre>
-<p>(Live AI roast; the auto-picked free model varies. Offline fallback lines ship in the repo.)</p>
+<p>(Live AI roast; the auto-picked free model varies. If the gateway is unreachable, Tux says so and exits 1.)</p>
 
 <h2>How it works</h2>
 <table>
@@ -94,8 +93,7 @@ you commit any code.</pre>
   <tr><td><code>ohmytux &lt;cmd&gt;</code> (or <code>tuxrun</code> / <code>--capture</code>)</td><td>Runs your command via the shell, prints combined stdout+stderr, exits with your command's code; Tux sees "$ cmd" + output.</td></tr>
   <tr><td>Auto-pick</td><td>Fetches the Kilo gateway catalog (<code>/models</code>, no auth) and picks a free model — <code>:free</code> or <code>isFree</code>. Failures fall through to the next free model.</td></tr>
   <tr><td>Roast</td><td><code>POST /chat/completions</code>, <code>max_tokens: 1000</code>, “You are Tux” prompt. Keyless; optional <code>KILO_API_KEY</code> env.</td></tr>
-  <tr><td>Hard roast</td><td><code>--hard-roast</code>: unleashed prompt + harder offline lines; whole boxed Tux bold red.</td></tr>
-  <tr><td>Offline</td><td>Gateway down, rate-limited (200/h/IP anonymous), or <code>--offline</code>: built-in roast lines. Tux never leaves you hanging.</td></tr>
+  <tr><td>Hard roast</td><td><code>--hard-roast</code>: unleashed prompt; whole boxed Tux bold red.</td></tr>
 </table>
 
 <h2>Why Python</h2>

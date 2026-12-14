@@ -13,10 +13,10 @@ Thanks for wanting to improve OhMyTux! A few ground rules before you code.
    even an empty pipe. Help shows only on a bare terminal run. Don't
    narrow this back to "broken commands only".
 4. **Roasts stay kind.** Witty, Linus-review energy, never profane, never
-   cruel. The offline fallback lines set the tone.
+   cruel.
 5. **Match the existing layout**: `ohmytux.py` (roaster + gateway, incl. bare-CMD/`--capture` run-and-roast), `tuxrun.py` (run command, show output,
    roast command+output — same payload as `--capture`), `tests/test_ohmytux.py`.
-   Pure helpers (`is_free_model`, `pick_free_model`, `offline_roast`) stay pure and testable headlessly.
+   Pure helpers (`is_free_model`, `pick_free_model`) stay pure and testable headlessly.
 
 ## Getting started
 
@@ -34,5 +34,5 @@ Thanks for wanting to improve OhMyTux! A few ground rules before you code.
 ## Reporting issues
 
 Open an issue with your command, what you piped (or `tuxrun` line), your
-`python3 --version`, Termux vs Linux, and whether `--offline` reproduces it.
+`python3 --version`, and whether the gateway was reachable.
 Never paste secrets or private logs — Tux roasts those too, but GitHub keeps them forever.

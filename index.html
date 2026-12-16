@@ -65,15 +65,23 @@ th{color:var(--fg);font-weight:600}
 ohmytux ls -la
 ohmytux --capture git sttus     # same thing, spelled out
 git sttus 2>&1 | ohmytux        # or pipe it yourself (stdout only)
-ohmytux --hard-roast git sttus   # merciless mode, bold red Tux
+ohmytux --style poet ls -la     # roast styles: classic, gentle, brutal, poet
+ohmytux --hard-roast git sttus  # alias for --style brutal, bold red Tux
 ohmytux --list-models           # today's free models (keyless)</pre>
 
 <h2>Real output</h2>
-<pre>$ tuxrun git sttus
+<pre>$ ohmytux git sttus
 git: 'sttus' is not a git command. See 'git --help'.
 
 The most similar command is
 	status
+── exit 1 ──
+╭ Tux ─────────────────────────────────────────────╮
+│ Git is being unusually polite by suggesting      │
+│ "status" instead of rejecting your keyboard      │
+│ smash. Commit to spelling it right before you    │
+│ commit any code.                                 │
+╰──────────────────────────────────────────────────╯
 
       .--.
      |o_o |
@@ -82,18 +90,17 @@ The most similar command is
    (|     | )
   /'\_   _/`\
   \___)=(___/
-Tux: Git is being unusually polite by suggesting "status" instead of just
-rejecting your keyboard smash. Commit to spelling it right before
-you commit any code.</pre>
+(roasted by nvidia/nemotron-3-ultra-550b-a55b:free via Kilo free gateway)
+</pre>
 <p>(Live AI roast; the auto-picked free model varies. If the gateway is unreachable, Tux says so and exits 1.)</p>
 
 <h2>How it works</h2>
 <table>
   <tr><th>Step</th><th>What happens</th></tr>
-  <tr><td><code>ohmytux &lt;cmd&gt;</code> (or <code>tuxrun</code> / <code>--capture</code>)</td><td>Runs your command via the shell, prints combined stdout+stderr, exits with your command's code; Tux sees "$ cmd" + output.</td></tr>
+  <tr><td><code>ohmytux &lt;cmd&gt;</code> (or <code>tuxrun</code> / <code>--capture</code>)</td><td>Runs your command via the shell, prints combined stdout+stderr, exits with your command's code; Tux sees "$ cmd" + output + <code>(exit code: N)</code> and reacts to the failure.</td></tr>
   <tr><td>Auto-pick</td><td>Fetches the Kilo gateway catalog (<code>/models</code>, no auth) and picks a free model — <code>:free</code> or <code>isFree</code>. Failures fall through to the next free model.</td></tr>
-  <tr><td>Roast</td><td><code>POST /chat/completions</code>, <code>max_tokens: 1000</code>, “You are Tux” prompt. Keyless; optional <code>KILO_API_KEY</code> env.</td></tr>
-  <tr><td>Hard roast</td><td><code>--hard-roast</code>: unleashed prompt; whole boxed Tux bold red.</td></tr>
+  <tr><td>Roast</td><td><code>POST /chat/completions</code>, <code>max_tokens: 2000</code>, “You are Tux” prompt per style. Keyless; optional <code>KILO_API_KEY</code> env.</td></tr>
+  <tr><td>Roast styles</td><td><code>--style classic|gentle|brutal|poet</code>: sarcastic review, kind nudges, rhyming verse, or merciless (<code>--hard-roast</code> alias; whole boxed Tux bold red).</td></tr>
 </table>
 
 <h2>Why Python</h2>

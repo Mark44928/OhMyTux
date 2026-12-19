@@ -7,7 +7,6 @@ Tiny Python CLI (stdlib only, no deps, no build): pipe anything into `ohmytux` a
 ## Termux Notes
 
 - Working dir: `~/repos/OhMyTux` (/data/data/com.termux/files/home/repos/OhMyTux)
-- Use `TMPDIR=/data/data/com.termux/files/usr/tmp` for any temp work.
 - Shebangs are Termux: `#!/data/data/com.termux/files/usr/bin/env python3`. Never `/usr/bin/env`.
 - Install target is `$PREFIX/bin` (`make install`); no sudo, no FHS paths.
 

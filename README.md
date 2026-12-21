@@ -4,6 +4,8 @@
 
 **Run a command, get roasted for the command *and* its output.** · [**Live page**](https://mark44928.github.io/OhMyTux/)
 
+![OhMyTux (live site)](docs/screenshot-web.png)
+
 ```bash
 ohmytux git sttus
 ohmytux git status
